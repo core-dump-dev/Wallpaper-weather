@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>weather ascii</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div id="hud" class="hud">
+            <div class="hud-main">
+                <span id="location">Город</span> (<span id="lat">0.0</span>, <span id="lon">0.0</span>) |
+                <span id="time">--:--:--</span> |
+                Погода: <span id="description">--</span> |
+                Темп: <span id="temp">--°C</span> |
+                Ощ.: <span id="feels">--°C</span> |
+                Ветер: <span id="wind">-</span> <span id="windDir">-</span> м/с |
+                Осадки: <span id="precip">--</span> мм |
+                Давл.: <span id="pressure">---</span> мм рт.ст. |
+                Влажн.: <span id="humidity">--</span>%
+            </div>
+            <div id="testModeIndicator" class="test-mode hidden">⚡ ТЕСТОВЫЙ РЕЖИМ ⚡ <span id="testTime"></span></div>
+        </div>
+        <pre id="asciiCanvas" class="ascii-canvas"></pre>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
