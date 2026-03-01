@@ -195,8 +195,9 @@ function generateTrees(width, height, groundY, housePos) {
         forbiddenRight = housePos.x + houseWidth + 5;
     }
 
-    let treeCount = Math.floor(6 + Math.random() * 8) * (width / 120);
-    if (!housePos) treeCount = Math.floor(treeCount * 1.5);
+    let treeCount = Math.floor(2 + Math.random() * 5);
+    if (!housePos) treeCount = Math.floor(treeCount * 1.2);
+    treeCount = Math.floor(treeCount * (width / 120));
 
     for (let i = 0; i < treeCount; i++) {
         let x, y;
@@ -524,6 +525,9 @@ async function fetchWeather() {
         useMockWeather();
         return;
     }
+
+    const date = new Date(data.dt * 1000);
+    weatherData.season = getSeasonFromDate(date);
     
     isTestMode = false;
     hudElements.testModeIndicator.classList.add('hidden');
@@ -827,19 +831,33 @@ function resetAnimations() {
 }
 
 const TREE_ASCII = [
-    "      ####      ",
-    "    ########    ",
-    "   ##########   ",
-    "    ########    ",
-    "      _||_      "
+    "             # #### ####",
+    "           ### \\/#|### |/####",
+    "          ##\\/#/ \\||/##/_/##/_#",
+    "        ###  \\/###|/ \\/ # ###",
+    "      ##_\\_#\\_\\## | #/###_/_####",
+    "     ## #### # \\ #| /  #### ##/##",
+    "      __#_--###`  |{,###---###-~",
+    "                \\ }{",
+    "                 }}{",
+    "                 }}{",
+    "                 {{}",
+    "           , -=-~{ .-^- _"
 ];
 
 const PINE_TREE_ASCII = [
-    "    *    ",
-    "   ***   ",
-    "  *****  ",
-    " ******* ",
-    "   |||   "
+    "          &&& &&  & &&",
+    "      && &\\/&\\|& ()|/ @, &&",
+    "      &\\/(/&/&||/& /_/)_&/_&",
+    "   &() &\\/&|()|/&\\/ '%\" & ()",
+    "  &_\\_&&_\\ |& |&&/&__%_/_& &&",
+    "&&   && & &| &| /& & % ()& /&&",
+    " ()&_---()&\\&\\|&&-&&--%---()~",
+    "     &&     \\|||",
+    "             |||",
+    "             |||",
+    "             |||",
+    "       , -=-~  .-^- _"
 ];
 
 const HOUSE_TYPE0 = [ // первый новый дом (с трубой |_|)
@@ -1109,6 +1127,38 @@ function renderColoredBuffer(charBuffer, colorBuffer) {
     return html;
 }
 
+function getSeasonFromDate(date) {
+    const month = date.getMonth(); // 0-11
+    if (month >= 2 && month <= 4) return 'весна';  // март-май
+    if (month >= 5 && month <= 7) return 'лето';   // июнь-август
+    if (month >= 8 && month <= 10) return 'осень'; // сентябрь-ноябрь
+    return 'зима';                                  // декабрь-февраль
+}
+
+function getFoliageColor(season, isDay) {
+    let baseColor;
+    switch (season) {
+        case 'лето':
+            baseColor = isDay ? rgb(34, 139, 34) : rgb(0, 60, 0); // ярко-зелёный
+            break;
+        case 'осень':
+            baseColor = isDay ? rgb(255, 140, 0) : rgb(139, 69, 19); // оранжевый/коричневый
+            break;
+        case 'зима':
+            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128); // бело-серый
+            break;
+        case 'весна':
+        default:
+            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34); // неяркий зелёный
+    }
+    return applyFogToColor(baseColor, animationState.fogEnabled);
+}
+
+function getTrunkColor(isDay) {
+    const color = isDay ? rgb(101, 67, 33) : rgb(60, 40, 20); // коричневый
+    return applyFogToColor(color, animationState.fogEnabled);
+}
+
 function buildScene() {
     let charBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill(' '));
     let colorBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill('#000'));
@@ -1235,15 +1285,21 @@ function buildScene() {
 
     for (let tree of trees) {
         const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
-        const color = getTreeColor(isDay);
         for (let i = 0; i < art.length; i++) {
             const row = art[i];
             for (let j = 0; j < row.length; j++) {
+                const ch = row[j];
+                if (ch === ' ') continue;
                 const x = tree.x + j;
                 const y = tree.y + i;
-                if (x >= 0 && x < CONFIG.width && y < groundY && row[j] !== ' ') {
-                    charBuffer[y][x] = row[j];
-                    colorBuffer[y][x] = color;
+                if (x < 0 || x >= CONFIG.width || y >= groundY) continue;
+                
+                charBuffer[y][x] = ch;
+                // Если символ ствола
+                if ('|{}'.includes(ch)) {
+                    colorBuffer[y][x] = getTrunkColor(weatherData.isDay);
+                } else {
+                    colorBuffer[y][x] = getFoliageColor(weatherData.season, weatherData.isDay);
                 }
             }
         }
