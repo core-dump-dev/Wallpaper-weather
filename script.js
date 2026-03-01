@@ -64,6 +64,20 @@ const hudElements = {
     testTime: document.getElementById('testTime'),
 };
 
+// Вспомогательные функции для размеров дома
+function getHouseWidth(type) {
+    const ascii = type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
+    let max = 0;
+    for (let row of ascii) {
+        if (row.length > max) max = row.length;
+    }
+    return max;
+}
+function getHouseHeight(type) {
+    return (type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1).length;
+}
+// ===================================================
+
 function debounce(func, wait) {
     return function(...args) {
         clearTimeout(resizeTimer);
@@ -153,8 +167,11 @@ function generateGround(width, height, groundY) {
 function generateHouse(width, height, groundY) {
     if (Math.random() > CONFIG.houseProbability) return null;
 
-    const houseWidth = HOUSE_ASCII[0].length;
-    const houseHeight = HOUSE_ASCII.length;
+    // Случайный выбор типа дома
+    const houseType = Math.random() < 0.5 ? 0 : 1;
+    const houseWidth = getHouseWidth(houseType);
+    const houseHeight = getHouseHeight(houseType);
+
     const minX = 5;
     const maxX = width - houseWidth - 5;
     if (maxX < minX) return null;
@@ -163,7 +180,7 @@ function generateHouse(width, height, groundY) {
     const y = groundY - houseHeight;
     if (y < 1) return null;
 
-    return { x, y };
+    return { x, y, type: houseType };
 }
 
 function generateTrees(width, height, groundY, housePos) {
@@ -173,7 +190,7 @@ function generateTrees(width, height, groundY, housePos) {
 
     let forbiddenLeft = -Infinity, forbiddenRight = -Infinity;
     if (housePos) {
-        const houseWidth = HOUSE_ASCII[0].length;
+        const houseWidth = getHouseWidth(housePos.type);
         forbiddenLeft = housePos.x - 5;
         forbiddenRight = housePos.x + houseWidth + 5;
     }
@@ -231,15 +248,24 @@ function hPaToMmHg(hPa) {
 
 function getChimneyPosition() {
     if (!housePos) return { x: -100, y: -100 };
-    const groundY = CONFIG.height - CONFIG.groundLayerCount;
-    const houseX = housePos.x;
-    const houseY = housePos.y;
-    const chimneyRow = 4;
-    const chimneyCol = 11;
-    return {
-        x: houseX + chimneyCol,
-        y: houseY + chimneyRow
-    };
+    const houseType = housePos.type;
+    if (houseType === 0) {
+        // Для первого дома труба на 4-й строке, позиция '|' в строке "________|_|________"
+        const chimneyRow = 4;
+        const chimneyCol = 16; // отсчёт от начала строки
+        return {
+            x: housePos.x + chimneyCol,
+            y: housePos.y + chimneyRow
+        };
+    } else { // houseType === 1
+        // Для второго дома труба на 5-й строке (индекс 5), позиция первого '|' в строке "                  |_|..."
+        const chimneyRow = 5;
+        const chimneyCol = 18; // количество пробелов до '|' в строке HOUSE_TYPE1[5]
+        return {
+            x: housePos.x + chimneyCol,
+            y: housePos.y + chimneyRow
+        };
+    }
 }
 
 function applyFogToColor(color, fogEnabled) {
@@ -779,38 +805,26 @@ function resetAnimations() {
 
     animationState.fogEnabled = (weatherId >= 700 && weatherId < 800);
 
+    // Дым для любого дома, у которого есть труба
     if (!isRain && !isThunder && !isSnow && housePos) {
         const chimney = getChimneyPosition();
-        const smokeCount = 15;
-        for (let i = 0; i < smokeCount; i++) {
-            animationState.smoke.push({
-                x: chimney.x + (Math.random() - 0.5) * 2,
-                y: chimney.y - 2 - Math.random() * 2,
-                speedY: 0.1 + Math.random() * 0.2,
-                drift: (weatherData.windSpeed * 0.01) * (Math.random() - 0.5) + (weatherData.windSpeed * 0.02) * (Math.random() > 0.5 ? 1 : -1),
-                age: 0,
-                maxAge: 50 + Math.floor(Math.random() * 50),
-                char: ['o', '.', '~', '·'][Math.floor(Math.random() * 4)]
-            });
+        // проверяем, что координаты трубы в пределах холста (не -100)
+        if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
+            const smokeCount = 15;
+            for (let i = 0; i < smokeCount; i++) {
+                animationState.smoke.push({
+                    x: chimney.x + (Math.random() - 0.5) * 2,
+                    y: chimney.y - 2 - Math.random() * 2,
+                    speedY: 0.1 + Math.random() * 0.2,
+                    drift: (weatherData.windSpeed * 0.01) * (Math.random() - 0.5) + (weatherData.windSpeed * 0.02) * (Math.random() > 0.5 ? 1 : -1),
+                    age: 0,
+                    maxAge: 50 + Math.floor(Math.random() * 50),
+                    char: ['o', '.', '~', '·'][Math.floor(Math.random() * 4)]
+                });
+            }
         }
     }
 }
-
-const HOUSE_ASCII = [
-    "          (                  ",
-    "                             ",
-    "            )                ",
-    "          ( _   _._          ",
-    "           |_|-'_~_`-._      ",
-    "        _.-'-_~_-~_-~-_`-._  ",
-    "    _.-'_~-_~-_-~-_~_~-_~-_`-._",
-    "   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "     |  []  []   []   []  [] |",
-    "     |           __    ___   |",
-    "   ._|  []  []  | .|  [___]  |_._._._._._._._._._._._._._._._._.",
-    "   |=|________()|__|()_______|=|=|=|=|=|=|=|=|=|=|=|=|=|=|=|=|=|",
-    " ^^^^^^^^^^^^^^^ === ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
-];
 
 const TREE_ASCII = [
     "      ####      ",
@@ -826,6 +840,52 @@ const PINE_TREE_ASCII = [
     "  *****  ",
     " ******* ",
     "   |||   "
+];
+
+const HOUSE_TYPE0 = [ // первый новый дом (с трубой |_|)
+    "               (                  ",
+    "                                  ",
+    "                 )                ",
+    "               ( _                ",
+    "        ________|_|________       ",
+    "       /\\        ______    \\      ",
+    "      //_\\       \\    /\\    \\     ",
+    "     //___\\       \\__/  \\    \\    ",
+    "    //_____\\       \\ |[]|     \\   ",
+    "   //_______\\       \\|__|      \\  ",
+    "  /XXXXXXXXXX\\                  \\ ",
+    " /_I_II  I__I_\\__________________\\",
+    "   I_I|  I__I_____[]_|_[]_____I   ",
+    "   I_II  I__I_____[]_|_[]_____I   ",
+    "   I II__I  I     XXXXXXX     I   ",
+    " ~~~~~   ~~~~~~~~~~~~~~~~~~~~~~~"
+];
+
+const HOUSE_TYPE1 = [ // второй новый дом (тоже с трубой |_|)
+    "                             /^\\",
+    "                 (          //^\\\\",
+    "                           //   \\\\",
+    "                   )      //     \\\\",
+    "                 ( _     //       \\\\",
+    "                  |_|   //    _    \\\\",
+    "               __ |_|__//    (+)    \\\\",
+    "              /LLLLLLL//      ~      \\\\",
+    "             /LLLLLLL//               \\\\",
+    "            /LLLLLLL//                 \\\\",
+    "           /LLLLLLL//  |~[|]~| |~[|]~|  \\\\",
+    "           ^| [|] //   | [|] | | [|] |   \\\\",
+    "            | [|] ^|   |_[|]_| |_[|]_|   |^",
+    "         ___|______|                     |",
+    "        /LLLLLLLLLL|_____________________|",
+    "       /LLLLLLLLLLL/LLLLLLLLLLLLLLLLLLLLLL\\",
+    "      /LLLLLLLLLLL/LLLLLLLLLLLLLLLLLLLLLLLL\\",
+    "      ^||^^^^^^^^/LLLLLLLLLLLLLLLLLLLLLLLLLL\\",
+    "       || |~[|]~|^^||^^^^^^^^^^||^|~[|]~|^||^^",
+    "       || | [|] |  ||  |~~~~|  || | [|] | ||",
+    "       || |_[|]_|  ||  | [] |  || |_[|]_| ||",
+    "       ||__________||  |   o|  ||_________||",
+    "       ||][][][][][||  | [] |  ||[][][][][||",
+    "       ||[][][][][]||_-`----'-_||][][][][]||"
 ];
 
 const CLOUD_SHAPES = [
@@ -929,11 +989,12 @@ const SUN_ASCII = [
 function getObjectBoundingBoxes() {
     const boxes = [];
     if (housePos) {
+        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
         boxes.push({
             x: housePos.x,
             y: housePos.y,
-            width: HOUSE_ASCII[0].length,
-            height: HOUSE_ASCII.length,
+            width: getHouseWidth(housePos.type),
+            height: houseAscii.length,
             type: 'house'
         });
     }
@@ -993,7 +1054,7 @@ function generateLightning(startX, startY) {
     let y = points[0].y;
     const maxSteps = 30;
     for (let i = 0; i < maxSteps; i++) {
-        let dx = Math.round((Math.random() - 0.5) * 3); -1, 0, 1
+        let dx = Math.round((Math.random() - 0.5) * 3);
         let dy = 1;
         if (Math.random() < 0.2) dx = Math.round((Math.random() - 0.5) * 5);
         if (dx < -2) dx = -2;
@@ -1154,11 +1215,13 @@ function buildScene() {
         }
     }
 
+    // Отрисовка дома в зависимости от типа
     if (housePos) {
+        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
         const houseX = housePos.x;
         const houseY = housePos.y;
-        for (let i = 0; i < HOUSE_ASCII.length; i++) {
-            const row = HOUSE_ASCII[i];
+        for (let i = 0; i < houseAscii.length; i++) {
+            const row = houseAscii[i];
             for (let j = 0; j < row.length; j++) {
                 const x = houseX + j;
                 const y = houseY + i;
@@ -1356,6 +1419,7 @@ function updateAnimations() {
         if (ff.y < 15 || ff.y > 25) ff.y = 18 + Math.random() * 8;
     }
 
+    // Обновление дыма для любого дома с трубой
     if (housePos) {
         for (let s of animationState.smoke) {
             s.y -= s.speedY;
@@ -1363,11 +1427,17 @@ function updateAnimations() {
             s.age++;
             if (s.age > s.maxAge || s.y < 0) {
                 const chimney = getChimneyPosition();
-                s.x = chimney.x + (Math.random() - 0.5) * 2;
-                s.y = chimney.y - 2 - Math.random() * 2;
-                s.age = 0;
-                s.maxAge = 50 + Math.floor(Math.random() * 50);
-                s.char = ['o', '.', '~', '·'][Math.floor(Math.random() * 4)];
+                // проверяем, что координаты трубы в пределах холста (не -100)
+                if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
+                    s.x = chimney.x + (Math.random() - 0.5) * 2;
+                    s.y = chimney.y - 2 - Math.random() * 2;
+                    s.age = 0;
+                    s.maxAge = 50 + Math.floor(Math.random() * 50);
+                    s.char = ['o', '.', '~', '·'][Math.floor(Math.random() * 4)];
+                } else {
+                    // если труба вне экрана, удаляем частицу
+                    s.age = s.maxAge; // помечаем на удаление
+                }
             }
         }
     }
@@ -1378,7 +1448,7 @@ function updateAnimations() {
     });
 
     if (!weatherData.isDay && Math.random() < 0.01) {
-        const angle = 45 * Math.PI / 180; 45
+        const angle = 45 * Math.PI / 180;
         const speed = 1.5;
         const vx = -speed * Math.cos(angle);
         const vy = speed * Math.sin(angle);
