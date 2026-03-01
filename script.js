@@ -1159,6 +1159,25 @@ function getTrunkColor(isDay) {
     return applyFogToColor(color, animationState.fogEnabled);
 }
 
+function getGroundColor(season, isDay) {
+    let baseColor;
+    switch (season) {
+        case 'лето':
+            baseColor = isDay ? rgb(34, 139, 34) : rgb(0, 60, 0);
+            break;
+        case 'осень':
+            baseColor = isDay ? rgb(139, 90, 43) : rgb(80, 50, 20); // коричневато-жёлтый
+            break;
+        case 'зима':
+            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128); // серый/белый
+            break;
+        case 'весна':
+        default:
+            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34); // светло-зелёный
+    }
+    return applyFogToColor(baseColor, animationState.fogEnabled);
+}
+
 function buildScene() {
     let charBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill(' '));
     let colorBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill('#000'));
@@ -1172,7 +1191,7 @@ function buildScene() {
             charBuffer[y][x] = rowGround[x] || ' ';
             let color;
             if (y === groundY) {
-                color = getColorForTime(rgb(34,139,34), rgb(0,60,0), isDay);
+                color = getGroundColor(weatherData.season, isDay);
             } else {
                 color = getColorForTime(rgb(101,67,33), rgb(60,40,20), isDay);
             }
