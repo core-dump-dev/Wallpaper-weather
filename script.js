@@ -525,9 +525,6 @@ async function fetchWeather() {
         useMockWeather();
         return;
     }
-
-    const date = new Date(data.dt * 1000);
-    weatherData.season = getSeasonFromDate(date);
     
     isTestMode = false;
     hudElements.testModeIndicator.classList.add('hidden');
@@ -545,6 +542,10 @@ async function fetchWeather() {
             precipitation = data.snow['1h'] || data.snow['3h'] || 0;
         }
 
+        // Определяем сезон на основе даты из ответа (поле dt)
+        const date = new Date(data.dt * 1000);
+        const season = getSeasonFromDate(date);
+
         weatherData = {
             temp: Math.round(data.main.temp),
             feelsLike: Math.round(data.main.feels_like),
@@ -559,6 +560,7 @@ async function fetchWeather() {
             isDay: isDayTime(data.sys.sunrise, data.sys.sunset),
             cityName: data.name || 'Иркутск',
             pressure: data.main.pressure,
+            season: season, // добавляем сезон
         };
 
         animationState.moonPhase = getMoonPhase();
@@ -1129,10 +1131,10 @@ function renderColoredBuffer(charBuffer, colorBuffer) {
 
 function getSeasonFromDate(date) {
     const month = date.getMonth(); // 0-11
-    if (month >= 2 && month <= 4) return 'весна';  // март-май
-    if (month >= 5 && month <= 7) return 'лето';   // июнь-август
-    if (month >= 8 && month <= 10) return 'осень'; // сентябрь-ноябрь
-    return 'зима';                                  // декабрь-февраль
+    if (month >= 2 && month <= 4) return 'весна';   // март-май
+    if (month >= 5 && month <= 7) return 'лето';    // июнь-август
+    if (month >= 8 && month <= 10) return 'осень';  // сентябрь-ноябрь
+    return 'зима';                                   // декабрь-февраль
 }
 
 function getFoliageColor(season, isDay) {
