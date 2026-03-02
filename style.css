@@ -70,3 +70,16 @@ body, html {
     text-align: center;
     font-family: 'Courier New', Courier, monospace;
 }
+
+#regenBtn {
+    cursor: pointer;
+    margin-left: 10px;
+    display: inline-block;
+    padding: 2px 6px;
+    background-color: #333;
+    border-radius: 4px;
+    user-select: none;
+}
+#regenBtn:hover {
+    background-color: #555;
+}
