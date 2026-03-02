@@ -10,16 +10,20 @@
     <div class="container">
         <div id="hud" class="hud">
             <div class="hud-main">
-                <span id="location">Город</span> (<span id="lat">0.0</span>, <span id="lon">0.0</span>) |
-                <span id="time">--:--:--</span> |
-                Погода: <span id="description">--</span> |
-                Темп: <span id="temp">--°C</span> |
-                Ощ.: <span id="feels">--°C</span> |
-                Ветер: <span id="wind">-</span> <span id="windDir">-</span> м/с |
-                Осадки: <span id="precip">--</span> мм |
-                Давл.: <span id="pressure">---</span> мм рт.ст. |
-                Влажн.: <span id="humidity">--</span>%
-                <span id="regenBtn" title="Обновить ландшафт">↺</span>
+                <div class="hud-info">
+                    <span id="location">Город</span> (<span id="lat">0.0</span>, <span id="lon">0.0</span>) |
+                    <span id="time">--:--:--</span> |
+                    Погода: <span id="description">--</span> |
+                    Темп: <span id="temp">--°C</span> |
+                    Ощ.: <span id="feels">--°C</span> |
+                    Ветер: <span id="wind">-</span> <span id="windDir">-</span> м/с |
+                    Осадки: <span id="precip">--</span> мм |
+                    Давл.: <span id="pressure">---</span> мм рт.ст. |
+                    Влажн.: <span id="humidity">--</span>%
+                </div>
+                <div class="hud-regen">
+                    <span id="regenBtn" title="Обновить ландшафт">↺</span>
+                </div>
             </div>
             <div id="testModeIndicator" class="test-mode hidden">⚡ ТЕСТОВЫЙ РЕЖИМ ⚡ <span id="testTime"></span></div>
         </div>

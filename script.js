@@ -1,6 +1,7 @@
 const CONFIG = {
-    lat: 0.0,
-    lon: 0.0,
+    lat: 0.0,               // широта
+    lon: 0.0,                // долгота
+    locationName: 'Шаблон', // название города
     apiKey: 'YOUR_API_KEY', //<-- ВСТАВЬТЕ СВОЙ КЛЮЧ OPENWEATHERMAP, иначе тестовый режим
     units: 'metric',
     lang: 'ru',
@@ -510,7 +511,6 @@ function generateMockWeather() {
         weatherDescription: weather.description,
         clouds: cloudCover,
         isDay: isDay,
-        cityName: 'Тест',
         pressure: pressure,
         mockDate: mockDate,
         season: season,
@@ -558,9 +558,9 @@ async function fetchWeather() {
             weatherDescription: data.weather[0].description,
             clouds: data.clouds.all,
             isDay: isDayTime(data.sys.sunrise, data.sys.sunset),
-            cityName: data.name || 'Иркутск',
+            cityName: data.name || CONFIG.locationName, // используем запасное название из конфига
             pressure: data.main.pressure,
-            season: season, // добавляем сезон
+            season: season,
         };
 
         animationState.moonPhase = getMoonPhase();
@@ -586,7 +586,7 @@ function useMockWeather() {
         weatherDescription: mock.weatherDescription,
         clouds: mock.clouds,
         isDay: mock.isDay,
-        cityName: mock.cityName,
+        cityName: CONFIG.locationName, // используем имя из конфига
         pressure: mock.pressure,
         mockDate: mock.mockDate,
         season: mock.season,

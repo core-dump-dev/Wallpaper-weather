@@ -39,9 +39,23 @@ body, html {
 }
 
 .hud-main {
+    position: relative;
+    text-align: center;
+    padding-right: 50px; /* место для кнопки */
+}
+
+.hud-info {
     white-space: nowrap;
     overflow-x: auto;
-    text-align: center;
+    display: inline-block;
+    max-width: 100%;
+}
+
+.hud-regen {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .test-mode {
@@ -73,7 +87,6 @@ body, html {
 
 #regenBtn {
     cursor: pointer;
-    margin-left: 10px;
     display: inline-block;
     padding: 2px 6px;
     background-color: #333;
