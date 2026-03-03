@@ -86,6 +86,39 @@ function debounce(func, wait) {
     };
 }
 
+function isSolidAt(x, y) {
+    // Проверка дома
+    if (housePos) {
+        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
+        const houseWidth = getHouseWidth(housePos.type);
+        const houseHeight = houseAscii.length;
+        if (x >= housePos.x && x < housePos.x + houseWidth && y >= housePos.y && y < housePos.y + houseHeight) {
+            const localX = x - housePos.x;
+            const localY = y - housePos.y;
+            if (localY < houseAscii.length && localX < houseAscii[localY].length) {
+                const ch = houseAscii[localY][localX];
+                if (ch !== ' ') return true;
+            }
+        }
+    }
+
+    // Проверка деревьев
+    for (let tree of trees) {
+        const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
+        const treeWidth = Math.max(...art.map(row => row.length));
+        const treeHeight = art.length;
+        if (x >= tree.x && x < tree.x + treeWidth && y >= tree.y && y < tree.y + treeHeight) {
+            const localX = x - tree.x;
+            const localY = y - tree.y;
+            if (localY < art.length && localX < art[localY].length) {
+                const ch = art[localY][localX];
+                if (ch !== ' ') return true;
+            }
+        }
+    }
+    return false;
+}
+
 function measureCharSize() {
     const canvasStyle = window.getComputedStyle(canvasEl);
     const testSpan = document.createElement('span');
@@ -863,21 +896,21 @@ const PINE_TREE_ASCII = [
 ];
 
 const HOUSE_TYPE0 = [ // первый новый дом (с трубой |_|)
-    "               (                  ",
-    "                                  ",
-    "                 )                ",
-    "               ( _                ",
-    "        ________|_|________       ",
-    "       /\\        ______    \\      ",
-    "      //_\\       \\    /\\    \\     ",
-    "     //___\\       \\__/  \\    \\    ",
-    "    //_____\\       \\ |[]|     \\   ",
-    "   //_______\\       \\|__|      \\  ",
-    "  /XXXXXXXXXX\\                  \\ ",
+    "               (",
+    "                  ",
+    "                 )",
+    "               ( _",
+    "        ________|_|________",
+    "       /\\        ______    \\",
+    "      //_\\       \\    /\\    \\",
+    "     //___\\       \\__/  \\    \\",
+    "    //_____\\       \\ |[]|     \\",
+    "   //_______\\       \\|__|      \\",
+    "  /XXXXXXXXXX\\                  \\",
     " /_I_II  I__I_\\__________________\\",
-    "   I_I|  I__I_____[]_|_[]_____I   ",
-    "   I_II  I__I_____[]_|_[]_____I   ",
-    "   I II__I  I     XXXXXXX     I   ",
+    "   I_I|  I__I_____[]_|_[]_____I",
+    "   I_II  I__I_____[]_|_[]_____I",
+    "   I II__I  I     XXXXXXX     I",
     " ~~~~~   ~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
@@ -1006,30 +1039,6 @@ const SUN_ASCII = [
     "      ;   :   ;"
 ];
 
-function getObjectBoundingBoxes() {
-    const boxes = [];
-    if (housePos) {
-        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
-        boxes.push({
-            x: housePos.x,
-            y: housePos.y,
-            width: getHouseWidth(housePos.type),
-            height: houseAscii.length,
-            type: 'house'
-        });
-    }
-    for (let tree of trees) {
-        const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
-        boxes.push({
-            x: tree.x,
-            y: tree.y,
-            width: art[0].length,
-            height: art.length,
-            type: 'tree'
-        });
-    }
-    return boxes;
-}
 
 function checkHitObject(x, y, boxes) {
     for (let b of boxes) {
@@ -1040,7 +1049,7 @@ function checkHitObject(x, y, boxes) {
     return false;
 }
 
-function generateLightningBranch(startX, startY, steps, parentDx, parentDy, boxes, groundY) {
+function generateLightningBranch(startX, startY, steps, parentDx, parentDy, groundY) {
     const points = [];
     let x = startX;
     let y = startY;
@@ -1053,13 +1062,15 @@ function generateLightningBranch(startX, startY, steps, parentDx, parentDy, boxe
         x += dx;
         y += dy;
         if (x < 0 || x >= CONFIG.width || y >= CONFIG.height) break;
+
         let char;
         if (dx < 0) char = '/';
         else if (dx > 0) char = '\\';
         else char = '|';
         points.push({ x, y, char });
-        if (y >= groundY || checkHitObject(x, y, boxes)) {
-            points[points.length-1].char = '*';
+
+        if (y >= groundY || isSolidAt(x, y)) {
+            points[points.length - 1].char = '*';
             break;
         }
     }
@@ -1067,12 +1078,16 @@ function generateLightningBranch(startX, startY, steps, parentDx, parentDy, boxe
 }
 
 function generateLightning(startX, startY) {
-    const boxes = getObjectBoundingBoxes();
     const groundY = CONFIG.height - CONFIG.groundLayerCount;
-    const points = [{ x: Math.round(startX), y: Math.round(startY), char: '+' }];
-    let x = points[0].x;
-    let y = points[0].y;
-    const maxSteps = 30;
+    const startXr = Math.round(startX);
+    const startYr = Math.round(startY);
+    const points = [{ x: startXr, y: startYr, char: '+' }];
+    let x = startXr;
+    let y = startYr;
+
+    // Динамическое количество шагов: расстояние до земли + запас 30
+    const maxSteps = Math.ceil(CONFIG.height - startYr) + 30;
+
     for (let i = 0; i < maxSteps; i++) {
         let dx = Math.round((Math.random() - 0.5) * 3);
         let dy = 1;
@@ -1084,17 +1099,22 @@ function generateLightning(startX, startY) {
         if (x < 0) x = 0;
         if (x >= CONFIG.width) x = CONFIG.width - 1;
         if (y >= CONFIG.height) break;
+
         let char;
         if (dx < 0) char = '/';
         else if (dx > 0) char = '\\';
         else char = '|';
         points.push({ x, y, char });
-        if (y >= groundY || checkHitObject(x, y, boxes)) {
-            points[points.length-1].char = '*';
+
+        // Останавливаемся при достижении земли или твёрдого объекта
+        if (y >= groundY || isSolidAt(x, y)) {
+            points[points.length - 1].char = '*';
             break;
         }
+
+        // Ветвление
         if (Math.random() < 0.2) {
-            const branch = generateLightningBranch(x, y, 5, dx, dy, boxes, groundY);
+            const branch = generateLightningBranch(x, y, 5, dx, dy, groundY);
             points.push(...branch);
         }
     }
