@@ -688,6 +688,7 @@ function resetAnimations() {
     const isDay = weatherData.isDay;
     const cloudCover = weatherData.clouds;
     const groundY = CONFIG.height - CONFIG.groundLayerCount;
+    const precipitation = weatherData.precipitation; // количество осадков в мм
 
     let windVx = 0;
     if (weatherData.windDeg !== undefined) {
@@ -760,9 +761,34 @@ function resetAnimations() {
 
     const windThreshold = 0.5;
 
+    // --- Новая логика интенсивности осадков ---
+    // Максимальное количество частиц для разных типов
+    const MAX_PARTICLES_RAIN = 80;      // сильный дождь
+    const MAX_PARTICLES_THUNDER = 100;   // гроза (ливень)
+    const MAX_PARTICLES_SNOW = 60;       // сильный снегопад
+    const MIN_PARTICLES = 5;              // минимальное количество даже при малых осадках
+
+    // Порог осадков, при котором достигается максимум (мм)
+    const PRECIP_MAX_RAIN = 10;   // 10 мм/ч считается очень сильным дождём
+    const PRECIP_MAX_SNOW = 5;    // для снега достаточно 5 мм/ч
+
+    let baseParticleCount = 0;
+
     if (isRain || isDrizzle || isThunder) {
-        const baseCount = isThunder ? 40 : (isRain ? 30 : 15);
-        const count = Math.floor(baseCount * (CONFIG.width / 100));
+        // Интенсивность от 0 до 1 в зависимости от precipitation
+        let intensity = Math.min(1, precipitation / PRECIP_MAX_RAIN);
+        // Для грозы берём более высокий максимум
+        const maxForType = isThunder ? MAX_PARTICLES_THUNDER : MAX_PARTICLES_RAIN;
+        baseParticleCount = Math.floor(MIN_PARTICLES + (maxForType - MIN_PARTICLES) * intensity);
+    } else if (isSnow) {
+        let intensity = Math.min(1, precipitation / PRECIP_MAX_SNOW);
+        baseParticleCount = Math.floor(MIN_PARTICLES + (MAX_PARTICLES_SNOW - MIN_PARTICLES) * intensity);
+    }
+
+    // Учитываем ширину экрана
+    const count = Math.floor(baseParticleCount * (CONFIG.width / 100));
+
+    if (isRain || isDrizzle || isThunder) {
         for (let i = 0; i < count; i++) {
             let vy = 4 + Math.random() * 3;
             let vx = 0;
@@ -789,7 +815,6 @@ function resetAnimations() {
             });
         }
     } else if (isSnow) {
-        const count = Math.floor(35 * (CONFIG.width / 100));
         for (let i = 0; i < count; i++) {
             let vy = 1 + Math.random() * 1.5;
             let vx = 0;
