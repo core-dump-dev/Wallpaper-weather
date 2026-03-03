@@ -687,7 +687,7 @@ function resetAnimations() {
     const isDay = weatherData.isDay;
     const cloudCover = weatherData.clouds;
     const groundY = CONFIG.height - CONFIG.groundLayerCount;
-    const precipitation = weatherData.precipitation; // количество осадков в мм
+    const precipitation = weatherData.precipitation;
 
     let windVx = 0;
     if (weatherData.windDeg !== undefined) {
@@ -756,27 +756,60 @@ function resetAnimations() {
     const isSnow = weatherId >= 600 && weatherId < 700;
     const isThunder = weatherId >= 200 && weatherId < 300;
     const isDrizzle = weatherId >= 300 && weatherId < 400;
-    const isLeaves = isDay && weatherId === 800 && weatherData.temp > 15;
+    
+    // --- Новая логика листопада ---
+    const season = weatherData.season;
+    const isLeavesSeason = (season === 'лето' || season === 'осень') && isDay;
+    if (isLeavesSeason && trees.length > 0) {
+        let leavesPerTree = season === 'лето' ? 0.5 : 1; // летом мало, осенью много
+        const scale = CONFIG.width / 100;
+        const totalLeaves = Math.floor(leavesPerTree * trees.length * scale);
+        
+        for (let i = 0; i < totalLeaves; i++) {
+            const tree = trees[Math.floor(Math.random() * trees.length)];
+            const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
+            const treeWidth = Math.max(...art.map(row => row.length));
+            const treeHeight = art.length;
+            
+            const x = tree.x + Math.random() * treeWidth;
+            const y = tree.y + Math.random() * (treeHeight * 0.6); // верхняя часть кроны
+            
+            let vy = 0.2 + Math.random() * 0.5;
+            let vx = 0;
+            const windThreshold = 0.5;
+            if (Math.abs(windVx) > windThreshold) {
+                if (windVx > 0) vx = vy; else vx = -vy;
+            }
+            vx += (Math.random() - 0.5) * 0.2;
+            
+            let color;
+            if (season === 'лето') {
+                const green = 100 + Math.floor(Math.random() * 100);
+                color = rgb(50, green, 50);
+            } else {
+                color = getLeafColor(); // осенняя палитра
+            }
+            
+            animationState.leaves.push({
+                x, y, vx, vy,
+                char: ['+', '*', '~', '.'][Math.floor(Math.random() * 4)],
+                color
+            });
+        }
+    }
 
-    const windThreshold = 0.5;
-
-    // --- Новая логика интенсивности осадков ---
-    // Максимальное количество частиц для разных типов
-    const MAX_PARTICLES_RAIN = 80;      // сильный дождь
-    const MAX_PARTICLES_THUNDER = 100;   // гроза (ливень)
-    const MAX_PARTICLES_SNOW = 60;       // сильный снегопад
-    const MIN_PARTICLES = 5;              // минимальное количество даже при малых осадках
-
-    // Порог осадков, при котором достигается максимум (мм)
-    const PRECIP_MAX_RAIN = 10;   // 10 мм/ч считается очень сильным дождём
-    const PRECIP_MAX_SNOW = 5;    // для снега достаточно 5 мм/ч
+    // --- Интенсивность осадков ---
+    const MAX_PARTICLES_RAIN = 80;
+    const MAX_PARTICLES_THUNDER = 100;
+    const MAX_PARTICLES_SNOW = 60;
+    const MIN_PARTICLES = 5;
+    const PRECIP_MAX_RAIN = 10;
+    const PRECIP_MAX_SNOW = 5;
 
     let baseParticleCount = 0;
 
     if (isRain || isDrizzle || isThunder) {
-        // Интенсивность от 0 до 1 в зависимости от precipitation
         let intensity = Math.min(1, precipitation / PRECIP_MAX_RAIN);
-        // Для грозы берём более высокий максимум
         const maxForType = isThunder ? MAX_PARTICLES_THUNDER : MAX_PARTICLES_RAIN;
         baseParticleCount = Math.floor(MIN_PARTICLES + (maxForType - MIN_PARTICLES) * intensity);
     } else if (isSnow) {
@@ -784,7 +817,6 @@ function resetAnimations() {
         baseParticleCount = Math.floor(MIN_PARTICLES + (MAX_PARTICLES_SNOW - MIN_PARTICLES) * intensity);
     }
 
-    // Учитываем ширину экрана
     const count = Math.floor(baseParticleCount * (CONFIG.width / 100));
 
     if (isRain || isDrizzle || isThunder) {
@@ -792,7 +824,7 @@ function resetAnimations() {
             let vy = 4 + Math.random() * 3;
             let vx = 0;
             let char = '|';
-
+            const windThreshold = 0.5;
             if (Math.abs(windVx) > windThreshold) {
                 if (windVx > 0) {
                     char = '\\';
@@ -817,7 +849,7 @@ function resetAnimations() {
         for (let i = 0; i < count; i++) {
             let vy = 1 + Math.random() * 1.5;
             let vx = 0;
-
+            const windThreshold = 0.5;
             if (Math.abs(windVx) > windThreshold) {
                 if (windVx > 0) {
                     vx = vy;
@@ -825,7 +857,6 @@ function resetAnimations() {
                     vx = -vy;
                 }
             }
-
             vx += (Math.random() - 0.5) * 0.2;
 
             animationState.particles.push({
@@ -840,38 +871,11 @@ function resetAnimations() {
         }
     }
 
-    if (isLeaves) {
-        const leafCount = Math.floor(8 * (CONFIG.width / 100));
-        for (let i = 0; i < leafCount; i++) {
-            let vy = 0.2 + Math.random() * 0.5;
-            let vx = 0;
-
-            if (Math.abs(windVx) > windThreshold) {
-                if (windVx > 0) {
-                    vx = vy;
-                } else {
-                    vx = -vy;
-                }
-            }
-            vx += (Math.random() - 0.5) * 0.2;
-
-            animationState.leaves.push({
-                x: 10 + Math.random() * (CONFIG.width - 20),
-                y: 10 + Math.random() * 15,
-                vx: vx,
-                vy: vy,
-                char: ['+', '*', '~', '.'][Math.floor(Math.random() * 4)],
-                color: getLeafColor()
-            });
-        }
-    }
-
     animationState.fogEnabled = (weatherId >= 700 && weatherId < 800);
 
     // Дым для любого дома, у которого есть труба
     if (!isRain && !isThunder && !isSnow && housePos) {
         const chimney = getChimneyPosition();
-        // проверяем, что координаты трубы в пределах холста (не -100)
         if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
             const smokeCount = 15;
             for (let i = 0; i < smokeCount; i++) {
@@ -1529,8 +1533,20 @@ function updateAnimations() {
         leaf.y += leaf.vy;
         leaf.x += leaf.vx;
         if (leaf.y > groundY) {
-            leaf.y = 10 + Math.random() * 10;
-            leaf.x = 10 + Math.random() * (CONFIG.width - 20);
+            // Лист упал – перемещаем обратно на дерево
+            if (trees.length > 0) {
+                const tree = trees[Math.floor(Math.random() * trees.length)];
+                const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
+                const treeWidth = Math.max(...art.map(row => row.length));
+                const treeHeight = art.length;
+                leaf.x = tree.x + Math.random() * treeWidth;
+                leaf.y = tree.y + Math.random() * (treeHeight * 0.5);
+                leaf.vy = 0.2 + Math.random() * 0.5;
+                leaf.vx = (Math.random() - 0.5) * 0.2;
+            } else {
+                leaf.y = 10 + Math.random() * 10;
+                leaf.x = 10 + Math.random() * (CONFIG.width - 20);
+            }
         }
     }
 
@@ -1549,7 +1565,6 @@ function updateAnimations() {
             s.age++;
             if (s.age > s.maxAge || s.y < 0) {
                 const chimney = getChimneyPosition();
-                // проверяем, что координаты трубы в пределах холста (не -100)
                 if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
                     s.x = chimney.x + (Math.random() - 0.5) * 2;
                     s.y = chimney.y - 2 - Math.random() * 2;
@@ -1557,7 +1572,6 @@ function updateAnimations() {
                     s.maxAge = 50 + Math.floor(Math.random() * 50);
                     s.char = ['o', '.', '~', '·'][Math.floor(Math.random() * 4)];
                 } else {
-                    // если труба вне экрана, помечаем на удаление
                     s.age = s.maxAge;
                 }
             }
@@ -1658,7 +1672,6 @@ async function init() {
         resetAnimations();
     });
 
-    // Добавляем обработчик для кнопки регенерации ландшафта
     document.getElementById('regenBtn').addEventListener('click', () => {
         regenerateScene();
         resetAnimations();
