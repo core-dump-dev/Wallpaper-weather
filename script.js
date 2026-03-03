@@ -1228,6 +1228,30 @@ function getGroundColor(season, isDay) {
     return applyFogToColor(baseColor, animationState.fogEnabled);
 }
 
+// Функция для заливки фона внутри контура объекта (чтобы скрыть звёзды и другие объекты)
+function fillObjectBackground(art, x0, y0, color, charBuffer, colorBuffer) {
+    for (let i = 0; i < art.length; i++) {
+        const row = art[i];
+        let first = -1;
+        let last = -1;
+        for (let j = 0; j < row.length; j++) {
+            if (row[j] !== ' ') {
+                if (first === -1) first = j;
+                last = j;
+            }
+        }
+        if (first === -1) continue; // строка полностью пустая
+        const y = y0 + i;
+        if (y < 0 || y >= CONFIG.height) continue;
+        for (let x = x0 + first; x <= x0 + last; x++) {
+            if (x >= 0 && x < CONFIG.width) {
+                charBuffer[y][x] = ' ';
+                colorBuffer[y][x] = color;
+            }
+        }
+    }
+}
+
 function buildScene() {
     let charBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill(' '));
     let colorBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill('#000'));
@@ -1235,6 +1259,7 @@ function buildScene() {
     const groundY = CONFIG.height - CONFIG.groundLayerCount;
     const isDay = weatherData ? weatherData.isDay : true;
 
+    // Земля
     for (let y = groundY; y < CONFIG.height; y++) {
         const rowGround = groundMap[y - groundY] || '';
         for (let x = 0; x < CONFIG.width; x++) {
@@ -1249,6 +1274,7 @@ function buildScene() {
         }
     }
 
+    // Звёзды
     if (weatherData && !weatherData.isDay) {
         for (let star of animationState.stars) {
             const x = Math.floor(star.x);
@@ -1266,6 +1292,7 @@ function buildScene() {
         }
     }
 
+    // Метеоры
     for (let meteor of animationState.meteors) {
         for (let i = 0; i < meteor.trail.length; i++) {
             const t = meteor.trail[i];
@@ -1288,10 +1315,13 @@ function buildScene() {
         }
     }
 
+    // Солнце или Луна (с заливкой фона)
     if (weatherData) {
         if (!weatherData.isDay) {
             const moonArt = MOON_PHASES[MOON_PHASE_MAP[animationState.moonPhase]];
             const startX = CONFIG.width - 20;
+            // Заливка фона под луну
+            fillObjectBackground(moonArt, startX, 1, '#000', charBuffer, colorBuffer);
             for (let i = 0; i < moonArt.length; i++) {
                 const row = moonArt[i];
                 for (let j = 0; j < row.length; j++) {
@@ -1305,6 +1335,8 @@ function buildScene() {
             }
         } else {
             const startX = CONFIG.width - 25;
+            // Заливка фона под солнце
+            fillObjectBackground(SUN_ASCII, startX, 1, '#000', charBuffer, colorBuffer);
             for (let i = 0; i < SUN_ASCII.length; i++) {
                 const row = SUN_ASCII[i];
                 for (let j = 0; j < row.length; j++) {
@@ -1319,8 +1351,10 @@ function buildScene() {
         }
     }
 
+    // Облака (с заливкой фона)
     for (let cloud of animationState.clouds) {
         const shape = CLOUD_SHAPES[cloud.shape] || CLOUD_SHAPES[0];
+        fillObjectBackground(shape, Math.floor(cloud.x), Math.floor(cloud.y), '#000', charBuffer, colorBuffer);
         for (let i = 0; i < shape.length; i++) {
             const row = shape[i];
             for (let j = 0; j < row.length; j++) {
@@ -1334,24 +1368,7 @@ function buildScene() {
         }
     }
 
-    // Отрисовка дома в зависимости от типа
-    if (housePos) {
-        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
-        const houseX = housePos.x;
-        const houseY = housePos.y;
-        for (let i = 0; i < houseAscii.length; i++) {
-            const row = houseAscii[i];
-            for (let j = 0; j < row.length; j++) {
-                const x = houseX + j;
-                const y = houseY + i;
-                if (x < CONFIG.width && y < CONFIG.height && row[j] !== ' ') {
-                    charBuffer[y][x] = row[j];
-                    colorBuffer[y][x] = getHouseColor(row[j], isDay);
-                }
-            }
-        }
-    }
-
+    // Деревья (без заливки, чтобы оставались просветы)
     for (let tree of trees) {
         const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
         for (let i = 0; i < art.length; i++) {
@@ -1375,6 +1392,26 @@ function buildScene() {
         }
     }
 
+    // Дом (с заливкой фона)
+    if (housePos) {
+        const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
+        const houseX = housePos.x;
+        const houseY = housePos.y;
+        fillObjectBackground(houseAscii, houseX, houseY, '#000', charBuffer, colorBuffer);
+        for (let i = 0; i < houseAscii.length; i++) {
+            const row = houseAscii[i];
+            for (let j = 0; j < row.length; j++) {
+                const x = houseX + j;
+                const y = houseY + i;
+                if (x < CONFIG.width && y < CONFIG.height && row[j] !== ' ') {
+                    charBuffer[y][x] = row[j];
+                    colorBuffer[y][x] = getHouseColor(row[j], isDay);
+                }
+            }
+        }
+    }
+
+    // Птицы
     for (let bird of animationState.birds) {
         const x = Math.floor(bird.x);
         const y = Math.floor(bird.y);
@@ -1386,6 +1423,7 @@ function buildScene() {
         }
     }
 
+    // Самолёт
     for (let plane of animationState.airplanes) {
         const x = Math.floor(plane.x);
         const y = Math.floor(plane.y);
@@ -1404,6 +1442,7 @@ function buildScene() {
         }
     }
 
+    // Листья
     for (let leaf of animationState.leaves) {
         const x = Math.floor(leaf.x);
         const y = Math.floor(leaf.y);
@@ -1413,6 +1452,7 @@ function buildScene() {
         }
     }
 
+    // Светлячки
     for (let ff of animationState.fireflies) {
         const x = Math.floor(ff.x);
         const y = Math.floor(ff.y);
@@ -1424,6 +1464,7 @@ function buildScene() {
         }
     }
 
+    // Частицы (дождь, снег)
     for (let p of animationState.particles) {
         const x = Math.floor(p.x);
         const y = Math.floor(p.y);
@@ -1433,6 +1474,7 @@ function buildScene() {
         }
     }
 
+    // Дым
     for (let s of animationState.smoke) {
         const x = Math.floor(s.x);
         const y = Math.floor(s.y);
@@ -1444,6 +1486,7 @@ function buildScene() {
         }
     }
 
+    // Брызги
     for (let sp of animationState.splashes) {
         const x = sp.x;
         const y = sp.y;
@@ -1453,6 +1496,7 @@ function buildScene() {
         }
     }
 
+    // Молнии
     for (let strike of animationState.lightningStrikes) {
         const age = strike.age;
         const maxAge = strike.maxAge;
@@ -1466,6 +1510,7 @@ function buildScene() {
         }
     }
 
+    // Вспышка
     if (animationState.flashAlpha > 0) {
         for (let y = 0; y < CONFIG.height; y++) {
             for (let x = 0; x < CONFIG.width; x++) {
