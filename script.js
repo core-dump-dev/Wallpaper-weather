@@ -1,7 +1,6 @@
 const CONFIG = {
     lat: 0.0,               // широта
     lon: 0.0,                // долгота
-    locationName: 'Шаблон', // название города
     apiKey: 'YOUR_API_KEY', //<-- ВСТАВЬТЕ СВОЙ КЛЮЧ OPENWEATHERMAP, иначе тестовый режим
     units: 'metric',
     lang: 'ru',
