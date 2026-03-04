@@ -1484,11 +1484,17 @@ function buildScene() {
     for (let bird of animationState.birds) {
         const x = Math.floor(bird.x);
         const y = Math.floor(bird.y);
-        if (y < groundY && x >= 0 && x < CONFIG.width - 2) {
-            charBuffer[y][x] = bird.frame ? '>' : '-';
-            charBuffer[y][x+1] = bird.frame ? '>' : '-';
-            colorBuffer[y][x] = getBirdColor(isDay);
-            colorBuffer[y][x+1] = getBirdColor(isDay);
+        if (y < groundY) { // только проверка по вертикали
+            // Первый символ
+            if (x >= 0 && x < CONFIG.width) {
+                charBuffer[y][x] = bird.frame ? '>' : '-';
+                colorBuffer[y][x] = getBirdColor(isDay);
+            }
+            // Второй символ
+            if (x + 1 >= 0 && x + 1 < CONFIG.width) {
+                charBuffer[y][x + 1] = bird.frame ? '>' : '-';
+                colorBuffer[y][x + 1] = getBirdColor(isDay);
+            }
         }
     }
 
@@ -1496,13 +1502,13 @@ function buildScene() {
     for (let plane of animationState.airplanes) {
         const x = Math.floor(plane.x);
         const y = Math.floor(plane.y);
-        if (y < groundY && x >= 0 && x < CONFIG.width - 20) {
+        if (y < groundY) { // только проверка по вертикали
             for (let i = 0; i < AIRPLANE_ASCII.length; i++) {
                 const row = AIRPLANE_ASCII[i];
                 for (let j = 0; j < row.length; j++) {
                     const px = x + j;
                     const py = y + i;
-                    if (px < CONFIG.width && py < groundY && row[j] !== ' ') {
+                    if (px >= 0 && px < CONFIG.width && py >= 0 && py < groundY && row[j] !== ' ') {
                         charBuffer[py][px] = row[j];
                         colorBuffer[py][px] = getAirplaneColor();
                     }
