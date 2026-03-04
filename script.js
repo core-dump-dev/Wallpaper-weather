@@ -15,6 +15,7 @@ const CONFIG = {
     houseProbability: 0.7,                //вероятность появления дома
     lightningMaxAge: 10,                   //сколько кадров живёт молния (1 секунда при 10 fps)
     lightningSpawnChance: 0.005,           //шанс появления молнии за кадр при грозе
+    constellationChance: 0.3,              //шанс появления созвездия Большой Медведицы ночью
 };
 
 let weatherData = null;
@@ -36,6 +37,7 @@ let animationState = {
     meteors: [],
     lightningStrikes: [],   //массив активных молний
     flashAlpha: 0,           //интенсивность вспышки (0-1), 1 = полностью белый экран
+    constellation: [],       //звёзды созвездия Большой Медведицы (не мерцают)
 };
 let groundMap = [];
 let housePos = null;
@@ -667,6 +669,47 @@ function updateClock() {
     if (isTestMode) updateTestModeIndicator();
 }
 
+function generateConstellation() {
+    // Паттерн Большой Медведицы (ковш)
+    // Координаты (x, y) относительно левого верхнего угла (0,0) внутри своего блока
+    const pattern = [
+        { x: 3, y: 0 },   // 1-я звезда (левая верхняя)
+        { x: 8, y: 0 },   // 2-я звезда
+        { x: 11, y: 1 },  // 3-я звезда
+        { x: 16, y: 2 },  // 4-я звезда
+        { x: 23, y: 3 },  // 5-я звезда (самая правая в ковше)
+        { x: 15, y: 4 },  // 6-я звезда
+        { x: 21, y: 5 }   // 7-я звезда
+    ];
+
+    // Смещение в левый верхний угол (чтобы не наезжать на луну/солнце)
+    const startX = 5;
+    const startY = 3;
+
+    const constellation = [];
+    for (let i = 0; i < pattern.length; i++) {
+        const px = pattern[i].x + startX;
+        const py = pattern[i].y + startY;
+
+        // Проверяем, входит ли в границы canvas
+        if (px >= 0 && px < CONFIG.width && py >= 0 && py < CONFIG.height) {
+            // Определяем цвет: самая правая (индекс 4, x=23) — светло-жёлтая, остальные — голубовато-белые
+            let color;
+            if (pattern[i].x === 23 && pattern[i].y === 3) {
+                color = rgb(255, 255, 150); // светло-жёлтый
+            } else {
+                color = rgb(220, 240, 255); // белый с голубым оттенком
+            }
+            constellation.push({
+                x: px,
+                y: py,
+                color: color
+            });
+        }
+    }
+    return constellation;
+}
+
 function resetAnimations() {
     if (!weatherData) return;
 
@@ -682,6 +725,7 @@ function resetAnimations() {
     animationState.meteors = [];
     animationState.lightningStrikes = [];
     animationState.flashAlpha = 0;
+    animationState.constellation = []; // очищаем созвездие
 
     const weatherId = weatherData.weatherId;
     const isDay = weatherData.isDay;
@@ -729,6 +773,11 @@ function resetAnimations() {
                 flickerSpeed: flickerSpeed, flickerPhase: flickerPhase,
                 colorType: colorType,
             });
+        }
+
+        // Генерация созвездия с заданной вероятностью
+        if (Math.random() < CONFIG.constellationChance) {
+            animationState.constellation = generateConstellation();
         }
     }
 
@@ -1274,7 +1323,7 @@ function buildScene() {
         }
     }
 
-    // Звёзды
+    // Звёзды (обычные, мерцающие)
     if (weatherData && !weatherData.isDay) {
         for (let star of animationState.stars) {
             const x = Math.floor(star.x);
@@ -1288,6 +1337,16 @@ function buildScene() {
                 else continue;
                 charBuffer[y][x] = char;
                 colorBuffer[y][x] = getStarColorWithType(brightness, star.colorType);
+            }
+        }
+
+        // Созвездие Большой Медведицы (не мерцает)
+        for (let star of animationState.constellation) {
+            const x = star.x;
+            const y = star.y;
+            if (y < groundY && x >= 0 && x < CONFIG.width) {
+                charBuffer[y][x] = '*'; // все звёзды изображаем '*'
+                colorBuffer[y][x] = star.color;
             }
         }
     }
