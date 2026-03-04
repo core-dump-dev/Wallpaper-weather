@@ -31,7 +31,7 @@ let animationState = {
     stars: [],
     fogOffset: 0,
     fogEnabled: false,
-    moonPhase: 0, //астрономический индекс фазы (0-7)
+    moonPhase: 0,
     smoke: [],
     splashes: [],
     meteors: [],
@@ -78,7 +78,13 @@ function getHouseWidth(type) {
 function getHouseHeight(type) {
     return (type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1).length;
 }
-// ===================================================
+
+function getTreeDimensions(type) {
+    const art = type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
+    const width = Math.max(...art.map(row => row.length));
+    const height = art.length;
+    return { width, height };
+}
 
 function debounce(func, wait) {
     return function(...args) {
@@ -115,6 +121,25 @@ function isSolidAt(x, y) {
                 const ch = art[localY][localX];
                 if (ch !== ' ') return true;
             }
+        }
+    }
+    return false;
+}
+
+// Проверка, находится ли точка (x,y) внутри bounding box какого-либо объекта (дом или дерево)
+function isPointInAnyObject(x, y) {
+    // Дом
+    if (housePos) {
+        if (x >= housePos.x && x < housePos.x + housePos.width &&
+            y >= housePos.y && y < housePos.y + housePos.height) {
+            return true;
+        }
+    }
+    // Деревья
+    for (let tree of trees) {
+        if (x >= tree.x && x < tree.x + tree.width &&
+            y >= tree.y && y < tree.y + tree.height) {
+            return true;
         }
     }
     return false;
@@ -202,7 +227,6 @@ function generateGround(width, height, groundY) {
 function generateHouse(width, height, groundY) {
     if (Math.random() > CONFIG.houseProbability) return null;
 
-    // Случайный выбор типа дома
     const houseType = Math.random() < 0.5 ? 0 : 1;
     const houseWidth = getHouseWidth(houseType);
     const houseHeight = getHouseHeight(houseType);
@@ -215,7 +239,7 @@ function generateHouse(width, height, groundY) {
     const y = groundY - houseHeight;
     if (y < 1) return null;
 
-    return { x, y, type: houseType };
+    return { x, y, type: houseType, width: houseWidth, height: houseHeight };
 }
 
 function generateTrees(width, height, groundY, housePos) {
@@ -225,9 +249,8 @@ function generateTrees(width, height, groundY, housePos) {
 
     let forbiddenLeft = -Infinity, forbiddenRight = -Infinity;
     if (housePos) {
-        const houseWidth = getHouseWidth(housePos.type);
         forbiddenLeft = housePos.x - 5;
-        forbiddenRight = housePos.x + houseWidth + 5;
+        forbiddenRight = housePos.x + housePos.width + 5;
     }
 
     let treeCount = Math.floor(2 + Math.random() * 5);
@@ -265,7 +288,8 @@ function generateTrees(width, height, groundY, housePos) {
             const art = type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
             const treeTopY = groundY - art.length;
             if (treeTopY >= 1) {
-                trees.push({ x: Math.floor(x), y: treeTopY, type });
+                const dim = getTreeDimensions(type);
+                trees.push({ x: Math.floor(x), y: treeTopY, type, width: dim.width, height: dim.height });
             }
         }
     }
@@ -286,17 +310,15 @@ function getChimneyPosition() {
     if (!housePos) return { x: -100, y: -100 };
     const houseType = housePos.type;
     if (houseType === 0) {
-        // Для первого дома труба на 4-й строке, позиция '|' в строке "________|_|________"
         const chimneyRow = 4;
-        const chimneyCol = 16; // отсчёт от начала строки
+        const chimneyCol = 16;
         return {
             x: housePos.x + chimneyCol,
             y: housePos.y + chimneyRow
         };
-    } else { // houseType === 1
-        // Для второго дома труба на 5-й строке (индекс 5), позиция первого '|' в строке "                  |_|..."
+    } else {
         const chimneyRow = 5;
-        const chimneyCol = 18; // количество пробелов до '|' в строке HOUSE_TYPE1[5]
+        const chimneyCol = 18;
         return {
             x: housePos.x + chimneyCol,
             y: housePos.y + chimneyRow
@@ -576,7 +598,6 @@ async function fetchWeather() {
             precipitation = data.snow['1h'] || data.snow['3h'] || 0;
         }
 
-        // Определяем сезон на основе даты из ответа (поле dt)
         const date = new Date(data.dt * 1000);
         const season = getSeasonFromDate(date);
 
@@ -592,7 +613,7 @@ async function fetchWeather() {
             weatherDescription: data.weather[0].description,
             clouds: data.clouds.all,
             isDay: isDayTime(data.sys.sunrise, data.sys.sunset),
-            cityName: data.name || CONFIG.locationName, // используем запасное название из конфига
+            cityName: data.name || CONFIG.locationName,
             pressure: data.main.pressure,
             season: season,
         };
@@ -620,7 +641,7 @@ function useMockWeather() {
         weatherDescription: mock.weatherDescription,
         clouds: mock.clouds,
         isDay: mock.isDay,
-        cityName: CONFIG.locationName, // используем имя из конфига
+        cityName: CONFIG.locationName,
         pressure: mock.pressure,
         mockDate: mock.mockDate,
         season: mock.season,
@@ -670,19 +691,16 @@ function updateClock() {
 }
 
 function generateConstellation() {
-    // Паттерн Большой Медведицы (ковш)
-    // Координаты (x, y) относительно левого верхнего угла (0,0) внутри своего блока
     const pattern = [
-        { x: 3, y: 0 },   // 1-я звезда (левая верхняя)
-        { x: 8, y: 0 },   // 2-я звезда
-        { x: 11, y: 1 },  // 3-я звезда
-        { x: 16, y: 2 },  // 4-я звезда
-        { x: 23, y: 3 },  // 5-я звезда (самая правая в ковше)
-        { x: 15, y: 4 },  // 6-я звезда
-        { x: 21, y: 5 }   // 7-я звезда
+        { x: 3, y: 0 },
+        { x: 8, y: 0 },
+        { x: 11, y: 1 },
+        { x: 16, y: 2 },
+        { x: 23, y: 3 },
+        { x: 15, y: 4 },
+        { x: 21, y: 5 }
     ];
 
-    // Смещение в левый верхний угол (чтобы не наезжать на луну/солнце)
     const startX = 5;
     const startY = 3;
 
@@ -691,14 +709,12 @@ function generateConstellation() {
         const px = pattern[i].x + startX;
         const py = pattern[i].y + startY;
 
-        // Проверяем, входит ли в границы canvas
         if (px >= 0 && px < CONFIG.width && py >= 0 && py < CONFIG.height) {
-            // Определяем цвет: самая правая (индекс 4, x=23) — светло-жёлтая, остальные — голубовато-белые
             let color;
             if (pattern[i].x === 23 && pattern[i].y === 3) {
-                color = rgb(255, 255, 150); // светло-жёлтый
+                color = rgb(255, 255, 150);
             } else {
-                color = rgb(220, 240, 255); // белый с голубым оттенком
+                color = rgb(220, 240, 255);
             }
             constellation.push({
                 x: px,
@@ -725,7 +741,7 @@ function resetAnimations() {
     animationState.meteors = [];
     animationState.lightningStrikes = [];
     animationState.flashAlpha = 0;
-    animationState.constellation = []; // очищаем созвездие
+    animationState.constellation = [];
 
     const weatherId = weatherData.weatherId;
     const isDay = weatherData.isDay;
@@ -756,6 +772,12 @@ function resetAnimations() {
         for (let i = 0; i < starCount; i++) {
             const x = Math.random() * CONFIG.width;
             const y = Math.random() * (CONFIG.height - 5);
+
+            // === НОВАЯ ПРОВЕРКА: не создавать звезду внутри дома или деревьев ===
+            if (isPointInAnyObject(x, y)) {
+                continue; // пропускаем эту звезду
+            }
+
             const brightnessBase = 0.3 + Math.random() * 0.7;
             const flickerSpeed = 1 + Math.random() * 0.05;
             const flickerPhase = Math.random() * 100;
@@ -775,7 +797,7 @@ function resetAnimations() {
             });
         }
 
-        // Генерация созвездия с заданной вероятностью
+        // Генерация созвездия (без проверки – оно обычно выше)
         if (Math.random() < CONFIG.constellationChance) {
             animationState.constellation = generateConstellation();
         }
@@ -806,11 +828,10 @@ function resetAnimations() {
     const isThunder = weatherId >= 200 && weatherId < 300;
     const isDrizzle = weatherId >= 300 && weatherId < 400;
     
-    // --- Новая логика листопада ---
     const season = weatherData.season;
     const isLeavesSeason = (season === 'лето' || season === 'осень') && isDay;
     if (isLeavesSeason && trees.length > 0) {
-        let leavesPerTree = season === 'лето' ? 0.5 : 1; // летом мало, осенью много
+        let leavesPerTree = season === 'лето' ? 0.5 : 1;
         const scale = CONFIG.width / 100;
         const totalLeaves = Math.floor(leavesPerTree * trees.length * scale);
         
@@ -821,7 +842,7 @@ function resetAnimations() {
             const treeHeight = art.length;
             
             const x = tree.x + Math.random() * treeWidth;
-            const y = tree.y + Math.random() * (treeHeight * 0.6); // верхняя часть кроны
+            const y = tree.y + Math.random() * (treeHeight * 0.6);
             
             let vy = 0.2 + Math.random() * 0.5;
             let vx = 0;
@@ -836,7 +857,7 @@ function resetAnimations() {
                 const green = 100 + Math.floor(Math.random() * 100);
                 color = rgb(50, green, 50);
             } else {
-                color = getLeafColor(); // осенняя палитра
+                color = getLeafColor();
             }
             
             animationState.leaves.push({
@@ -847,7 +868,6 @@ function resetAnimations() {
         }
     }
 
-    // --- Интенсивность осадков ---
     const MAX_PARTICLES_RAIN = 80;
     const MAX_PARTICLES_THUNDER = 100;
     const MAX_PARTICLES_SNOW = 60;
@@ -922,7 +942,6 @@ function resetAnimations() {
 
     animationState.fogEnabled = (weatherId >= 700 && weatherId < 800);
 
-    // Дым для любого дома, у которого есть труба
     if (!isRain && !isThunder && !isSnow && housePos) {
         const chimney = getChimneyPosition();
         if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
@@ -972,7 +991,7 @@ const PINE_TREE_ASCII = [
     "       , -=-~  .-^- _"
 ];
 
-const HOUSE_TYPE0 = [ // первый новый дом (с трубой |_|)
+const HOUSE_TYPE0 = [
     "               (",
     "                  ",
     "                 )",
@@ -991,7 +1010,7 @@ const HOUSE_TYPE0 = [ // первый новый дом (с трубой |_|)
     " ~~~~~   ~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
-const HOUSE_TYPE1 = [ // второй новый дом (тоже с трубой |_|)
+const HOUSE_TYPE1 = [
     "                             /^\\",
     "                 (          //^\\\\",
     "                           //   \\\\",
@@ -1116,7 +1135,6 @@ const SUN_ASCII = [
     "      ;   :   ;"
 ];
 
-
 function checkHitObject(x, y, boxes) {
     for (let b of boxes) {
         if (x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) {
@@ -1162,7 +1180,6 @@ function generateLightning(startX, startY) {
     let x = startXr;
     let y = startYr;
 
-    // Динамическое количество шагов: расстояние до земли + запас 30
     const maxSteps = Math.ceil(CONFIG.height - startYr) + 30;
 
     for (let i = 0; i < maxSteps; i++) {
@@ -1183,13 +1200,11 @@ function generateLightning(startX, startY) {
         else char = '|';
         points.push({ x, y, char });
 
-        // Останавливаемся при достижении земли или твёрдого объекта
         if (y >= groundY || isSolidAt(x, y)) {
             points[points.length - 1].char = '*';
             break;
         }
 
-        // Ветвление
         if (Math.random() < 0.2) {
             const branch = generateLightningBranch(x, y, 5, dx, dy, groundY);
             points.push(...branch);
@@ -1227,34 +1242,34 @@ function renderColoredBuffer(charBuffer, colorBuffer) {
 }
 
 function getSeasonFromDate(date) {
-    const month = date.getMonth(); // 0-11
-    if (month >= 2 && month <= 4) return 'весна';   // март-май
-    if (month >= 5 && month <= 7) return 'лето';    // июнь-август
-    if (month >= 8 && month <= 10) return 'осень';  // сентябрь-ноябрь
-    return 'зима';                                   // декабрь-февраль
+    const month = date.getMonth();
+    if (month >= 2 && month <= 4) return 'весна';
+    if (month >= 5 && month <= 7) return 'лето';
+    if (month >= 8 && month <= 10) return 'осень';
+    return 'зима';
 }
 
 function getFoliageColor(season, isDay) {
     let baseColor;
     switch (season) {
         case 'лето':
-            baseColor = isDay ? rgb(34, 139, 34) : rgb(0, 60, 0); // ярко-зелёный
+            baseColor = isDay ? rgb(34, 139, 34) : rgb(0, 60, 0);
             break;
         case 'осень':
-            baseColor = isDay ? rgb(255, 140, 0) : rgb(139, 69, 19); // оранжевый/коричневый
+            baseColor = isDay ? rgb(255, 140, 0) : rgb(139, 69, 19);
             break;
         case 'зима':
-            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128); // бело-серый
+            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128);
             break;
         case 'весна':
         default:
-            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34); // неяркий зелёный
+            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34);
     }
     return applyFogToColor(baseColor, animationState.fogEnabled);
 }
 
 function getTrunkColor(isDay) {
-    const color = isDay ? rgb(101, 67, 33) : rgb(60, 40, 20); // коричневый
+    const color = isDay ? rgb(101, 67, 33) : rgb(60, 40, 20);
     return applyFogToColor(color, animationState.fogEnabled);
 }
 
@@ -1265,19 +1280,18 @@ function getGroundColor(season, isDay) {
             baseColor = isDay ? rgb(34, 139, 34) : rgb(0, 60, 0);
             break;
         case 'осень':
-            baseColor = isDay ? rgb(139, 90, 43) : rgb(80, 50, 20); // коричневато-жёлтый
+            baseColor = isDay ? rgb(139, 90, 43) : rgb(80, 50, 20);
             break;
         case 'зима':
-            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128); // серый/белый
+            baseColor = isDay ? rgb(220, 220, 220) : rgb(128, 128, 128);
             break;
         case 'весна':
         default:
-            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34); // светло-зелёный
+            baseColor = isDay ? rgb(60, 179, 113) : rgb(34, 100, 34);
     }
     return applyFogToColor(baseColor, animationState.fogEnabled);
 }
 
-// Функция для заливки фона внутри контура объекта (чтобы скрыть звёзды и другие объекты)
 function fillObjectBackground(art, x0, y0, color, charBuffer, colorBuffer) {
     for (let i = 0; i < art.length; i++) {
         const row = art[i];
@@ -1289,7 +1303,7 @@ function fillObjectBackground(art, x0, y0, color, charBuffer, colorBuffer) {
                 last = j;
             }
         }
-        if (first === -1) continue; // строка полностью пустая
+        if (first === -1) continue;
         const y = y0 + i;
         if (y < 0 || y >= CONFIG.height) continue;
         for (let x = x0 + first; x <= x0 + last; x++) {
@@ -1323,7 +1337,7 @@ function buildScene() {
         }
     }
 
-    // Звёзды (обычные, мерцающие)
+    // Звёзды
     if (weatherData && !weatherData.isDay) {
         for (let star of animationState.stars) {
             const x = Math.floor(star.x);
@@ -1340,12 +1354,12 @@ function buildScene() {
             }
         }
 
-        // Созвездие Большой Медведицы (не мерцает)
+        // Созвездие
         for (let star of animationState.constellation) {
             const x = star.x;
             const y = star.y;
             if (y < groundY && x >= 0 && x < CONFIG.width) {
-                charBuffer[y][x] = '*'; // все звёзды изображаем '*'
+                charBuffer[y][x] = '*';
                 colorBuffer[y][x] = star.color;
             }
         }
@@ -1374,12 +1388,11 @@ function buildScene() {
         }
     }
 
-    // Солнце или Луна (с заливкой фона)
+    // Солнце или Луна
     if (weatherData) {
         if (!weatherData.isDay) {
             const moonArt = MOON_PHASES[MOON_PHASE_MAP[animationState.moonPhase]];
             const startX = CONFIG.width - 20;
-            // Заливка фона под луну
             fillObjectBackground(moonArt, startX, 1, '#000', charBuffer, colorBuffer);
             for (let i = 0; i < moonArt.length; i++) {
                 const row = moonArt[i];
@@ -1394,7 +1407,6 @@ function buildScene() {
             }
         } else {
             const startX = CONFIG.width - 25;
-            // Заливка фона под солнце
             fillObjectBackground(SUN_ASCII, startX, 1, '#000', charBuffer, colorBuffer);
             for (let i = 0; i < SUN_ASCII.length; i++) {
                 const row = SUN_ASCII[i];
@@ -1410,7 +1422,7 @@ function buildScene() {
         }
     }
 
-    // Облака (с заливкой фона)
+    // Облака
     for (let cloud of animationState.clouds) {
         const shape = CLOUD_SHAPES[cloud.shape] || CLOUD_SHAPES[0];
         fillObjectBackground(shape, Math.floor(cloud.x), Math.floor(cloud.y), '#000', charBuffer, colorBuffer);
@@ -1427,7 +1439,7 @@ function buildScene() {
         }
     }
 
-    // Деревья (без заливки, чтобы оставались просветы)
+    // Деревья
     for (let tree of trees) {
         const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
         for (let i = 0; i < art.length; i++) {
@@ -1438,10 +1450,8 @@ function buildScene() {
                 const x = tree.x + j;
                 const y = tree.y + i;
                 if (x < 0 || x >= CONFIG.width || y >= groundY) continue;
-                // Если позиция уже занята (домом или другим объектом), не рисуем дерево
                 if (charBuffer[y][x] !== ' ') continue;
                 charBuffer[y][x] = ch;
-                // Если символ ствола
                 if ('|{}'.includes(ch)) {
                     colorBuffer[y][x] = getTrunkColor(weatherData.isDay);
                 } else {
@@ -1451,7 +1461,7 @@ function buildScene() {
         }
     }
 
-    // Дом (с заливкой фона)
+    // Дом
     if (housePos) {
         const houseAscii = housePos.type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
         const houseX = housePos.x;
@@ -1523,7 +1533,7 @@ function buildScene() {
         }
     }
 
-    // Частицы (дождь, снег)
+    // Частицы
     for (let p of animationState.particles) {
         const x = Math.floor(p.x);
         const y = Math.floor(p.y);
@@ -1637,7 +1647,6 @@ function updateAnimations() {
         leaf.y += leaf.vy;
         leaf.x += leaf.vx;
         if (leaf.y > groundY) {
-            // Лист упал – перемещаем обратно на дерево
             if (trees.length > 0) {
                 const tree = trees[Math.floor(Math.random() * trees.length)];
                 const art = tree.type === 'tree' ? TREE_ASCII : PINE_TREE_ASCII;
@@ -1661,7 +1670,6 @@ function updateAnimations() {
         if (ff.y < 15 || ff.y > 25) ff.y = 18 + Math.random() * 8;
     }
 
-    // Обновление дыма для любого дома с трубой
     if (housePos) {
         for (let s of animationState.smoke) {
             s.y -= s.speedY;
