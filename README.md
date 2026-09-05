@@ -85,7 +85,7 @@
 
 ## 🙏 Благодарности
 
-- [Veirt](https://github.com/Veirt) за вдохновляющий проект `[weathr}(https://github.com/Veirt/weathr)`
+- [Veirt](https://github.com/Veirt) за вдохновляющий проект [weathr](https://github.com/Veirt/weathr)
 - [OpenWeatherMap](https://openweathermap.org/) за бесплатное API
 - [Lively Wallpaper](https://github.com/rocksdanister/lively) за возможность превращать веб-страницы в живые обои
 
