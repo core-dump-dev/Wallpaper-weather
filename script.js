@@ -302,15 +302,12 @@ function generateBushes(width, height, groundY, housePos, trees) {
         for (let attempt = 0; attempt < 15 && !placed; attempt++) {
             const x = 2 + Math.floor(Math.random() * (width - w - 4));
 
-            // не пересекаемся с домом
             if (housePos && x + w > housePos.x - 1 && x < housePos.x + housePos.width + 1) continue;
 
-            // не слишком близко к деревьям
             let tooClose = false;
             for (let t of trees) if (Math.abs(t.x - x) < 3) { tooClose = true; break; }
             if (tooClose) continue;
 
-            // не пересекаемся с другими кустами
             for (let b of result) if (Math.abs(b.x - x) < w) { tooClose = true; break; }
             if (tooClose) continue;
 
@@ -348,10 +345,8 @@ function generateSnowman(width, height, groundY, housePos, trees) {
 
         if (x < 2 || x + w >= width - 2) continue;
 
-        // не пересекаемся с домом
         if (housePos && x + w > housePos.x - 1 && x < housePos.x + housePos.width + 1) continue;
 
-        // не пересекаемся с деревьями
         let bad = false;
         for (const t of trees) {
             if (x + w > t.x && x < t.x + t.width) { bad = true; break; }
@@ -950,7 +945,7 @@ const BIRCH_TREE_ASCII = [
     "   , -=-~  .-^- _"
 ];
 
-// Кусты — 4 вида, по 3 строки
+// Кусты — 4 вида
 const BUSH_ARTS = [
     [
         "     ###",
@@ -973,9 +968,9 @@ const BUSH_ARTS = [
     ]
 ];
 
-// Снеговик — 4 строки
+// Снеговик
 const SNOWMAN_ASCII = [
-    "    ___",
+    "    _Д_",
     "   (o o)",
     "  /( . )\\",
     "   ( . )"
@@ -1395,9 +1390,12 @@ function buildScene() {
             }
     }
 
-    // Снеговик
+    // Снеговик — плотный объект, перекрывает всё, что за ним
     if (snowman) {
         const art = snowman.art;
+        // Сначала затираем фон в bounding box, чтобы сквозь прозрачные места
+        // не просвечивало дерево / куст / земля
+        fillObjectBackground(art, snowman.x, snowman.y, '#000', charBuffer, colorBuffer);
         for (let i = 0; i < art.length; i++)
             for (let j = 0; j < art[i].length; j++) {
                 const ch = art[i][j];
@@ -1416,7 +1414,6 @@ function buildScene() {
         const hx = housePos.x, hy = housePos.y;
         const snowy = isSnowyNow();
 
-        // Маска снега: верхние 1-2 непробельных символа в каждой колонке
         let snowMask = null;
         if (snowy) {
             snowMask = houseAscii.map(row => row.split('').map(() => false));
@@ -1443,7 +1440,6 @@ function buildScene() {
 
                 const isSnowHere = snowy && (ch === 'L' || (snowMask && snowMask[i][j]));
                 if (isSnowHere) {
-                    // Не белым, а цветом снега из палитры
                     colorBuffer[y][x] = getRoofSnowColor();
                 } else {
                     colorBuffer[y][x] = getHouseColor(ch, isDay);
