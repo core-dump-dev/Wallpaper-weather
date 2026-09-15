@@ -1,13 +1,13 @@
 const CONFIG = {
-    lat: 0.0,               // широта
-    lon: 0.0,               // долгота
-    apiKey: 'YOUR_API_KEY', //<-- ВСТАВЬТЕ СВОЙ КЛЮЧ OPENWEATHERMAP, иначе тестовый режим
+    lat: 0.0,
+    lon: 0.0,
+    apiKey: 'YOUR_API_KEY',
     units: 'metric',
     lang: 'ru',
-    locationName: 'Мой город',   // фикс: используется если API не вернул name
-    updateInterval: 600000,       // 10 минут для реального API
-    mockUpdateInterval: 60000,    // 1 минута для тестового режима
-    frameInterval: 100,           // ~10 fps для анимации
+    locationName: 'Мой город',
+    updateInterval: 600000,
+    mockUpdateInterval: 60000,
+    frameInterval: 100,
     width: 100,
     height: 30,
     charSize: { width: 8, height: 16 },
@@ -17,9 +17,21 @@ const CONFIG = {
     lightningMaxAge: 10,
     lightningSpawnChance: 0.005,
     constellationChance: 0.3,
-    bushProbability: 0.6,         // NEW: вероятность появления кустов
-    snowmanProbability: 0.5,      // NEW: вероятность снеговика (зимой/при снеге)
+    bushProbability: 0.7,
+    snowmanProbability: 0.8,
 };
+
+// Цвет снега на крыше (не чисто белый — лавандовый из палитры снега)
+const ROOF_SNOW_COLOR = 'rgb(230,230,250)';
+
+const SNOW_PALETTE = [
+    'rgb(255,255,255)',
+    'rgb(240,248,255)',
+    'rgb(230,230,250)',
+    'rgb(211,211,211)',
+    'rgb(220,220,220)',
+    'rgb(255,250,250)',
+];
 
 let weatherData = null;
 let isTestMode = false;
@@ -45,8 +57,8 @@ let animationState = {
 let groundMap = [];
 let housePos = null;
 let trees = [];
-let bushes = [];      // NEW
-let snowman = null;   // NEW
+let bushes = [];
+let snowman = null;
 
 let animationTimer = null;
 let weatherTimer = null;
@@ -81,13 +93,8 @@ function debounce(func, wait) {
     };
 }
 
-function getTreeArt(type) {
-    return TREE_ARTS[type] || TREE_ASCII;
-}
-
-function getHouseAscii(type) {
-    return type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1;
-}
+function getTreeArt(type) { return TREE_ARTS[type] || TREE_ASCII; }
+function getHouseAscii(type) { return type === 0 ? HOUSE_TYPE0 : HOUSE_TYPE1; }
 
 function getHouseWidth(type) {
     const ascii = getHouseAscii(type);
@@ -95,10 +102,7 @@ function getHouseWidth(type) {
     for (let row of ascii) if (row.length > max) max = row.length;
     return max;
 }
-
-function getHouseHeight(type) {
-    return getHouseAscii(type).length;
-}
+function getHouseHeight(type) { return getHouseAscii(type).length; }
 
 function getTreeDimensions(type) {
     const art = getTreeArt(type);
@@ -106,18 +110,14 @@ function getTreeDimensions(type) {
     return { width, height: art.length };
 }
 
-// ============================================================
-// Проверки занятости
-// ============================================================
 function isSolidAt(x, y) {
     if (housePos) {
         const houseAscii = getHouseAscii(housePos.type);
         if (x >= housePos.x && x < housePos.x + housePos.width &&
             y >= housePos.y && y < housePos.y + housePos.height) {
-            const localX = x - housePos.x;
-            const localY = y - housePos.y;
-            if (localY < houseAscii.length && localX < houseAscii[localY].length) {
-                if (houseAscii[localY][localX] !== ' ') return true;
+            const lx = x - housePos.x, ly = y - housePos.y;
+            if (ly < houseAscii.length && lx < houseAscii[ly].length) {
+                if (houseAscii[ly][lx] !== ' ') return true;
             }
         }
     }
@@ -125,10 +125,9 @@ function isSolidAt(x, y) {
         const art = getTreeArt(tree.type);
         if (x >= tree.x && x < tree.x + tree.width &&
             y >= tree.y && y < tree.y + tree.height) {
-            const localX = x - tree.x;
-            const localY = y - tree.y;
-            if (localY < art.length && localX < art[localY].length) {
-                if (art[localY][localX] !== ' ') return true;
+            const lx = x - tree.x, ly = y - tree.y;
+            if (ly < art.length && lx < art[ly].length) {
+                if (art[ly][lx] !== ' ') return true;
             }
         }
     }
@@ -156,7 +155,7 @@ function isPointInAnyObject(x, y) {
 }
 
 // ============================================================
-// Размеры и регенерация сцены
+// Размеры и регенерация
 // ============================================================
 function measureCharSize() {
     const canvasStyle = window.getComputedStyle(canvasEl);
@@ -180,11 +179,8 @@ function updateCanvasDimensions() {
     const containerWidth = canvasEl.clientWidth;
     const containerHeight = canvasEl.clientHeight;
     CONFIG.charSize = measureCharSize();
-    const availableWidth = containerWidth - 20;
-    const availableHeight = containerHeight - 20;
-    const newWidth = Math.floor(availableWidth / CONFIG.charSize.width);
-    const newHeight = Math.floor(availableHeight / CONFIG.charSize.height);
-    // фикс: разумный минимум, чтобы сцена не вылезала
+    const newWidth = Math.floor((containerWidth - 20) / CONFIG.charSize.width);
+    const newHeight = Math.floor((containerHeight - 20) / CONFIG.charSize.height);
     CONFIG.width = Math.max(newWidth, 40);
     CONFIG.height = Math.max(newHeight, 20);
     regenerateScene();
@@ -200,7 +196,7 @@ function regenerateScene() {
 }
 
 // ============================================================
-// Генерация земли
+// Земля
 // ============================================================
 function generateGround(width, height, groundY) {
     const rows = [];
@@ -210,13 +206,11 @@ function generateGround(width, height, groundY) {
 
     const chars = [' ', '~', '`', ','];
     const probs = [0.7, 0.15, 0.075, 0.075];
-
     for (let y = groundY + 1; y < height; y++) {
         let row = '';
         for (let x = 0; x < width; x++) {
             const r = Math.random();
-            let cum = 0;
-            let chosen = ' ';
+            let cum = 0, chosen = ' ';
             for (let i = 0; i < chars.length; i++) {
                 cum += probs[i];
                 if (r < cum) { chosen = chars[i]; break; }
@@ -250,9 +244,7 @@ function generateHouse(width, height, groundY) {
 // ============================================================
 function pickTreeType() {
     const season = weatherData?.season || 'лето';
-    // Зимой - только хвойные
     if (season === 'зима') return Math.random() < 0.7 ? 'pine' : 'oak';
-    // Осенью - больше лиственных
     const pool = season === 'осень'
         ? ['tree', 'oak', 'birch', 'oak', 'tree', 'pine']
         : ['tree', 'pine', 'oak', 'birch', 'pine', 'tree'];
@@ -263,31 +255,23 @@ function generateTrees(width, height, groundY, housePos) {
     const trees = [];
     const minX = 2;
     const maxX = width - 15;
-
-    let forbiddenLeft = -Infinity, forbiddenRight = -Infinity;
-    if (housePos) {
-        forbiddenLeft = housePos.x - 5;
-        forbiddenRight = housePos.x + housePos.width + 5;
-    }
+    let fL = -Infinity, fR = -Infinity;
+    if (housePos) { fL = housePos.x - 5; fR = housePos.x + housePos.width + 5; }
 
     let treeCount = Math.floor(2 + Math.random() * 5);
     if (!housePos) treeCount = Math.floor(treeCount * 1.2);
     treeCount = Math.floor(treeCount * (width / 120));
 
     for (let i = 0; i < treeCount; i++) {
-        let x, validPosition = false, attempts = 0;
-        const maxAttempts = 100;
-        while (!validPosition && attempts < maxAttempts) {
+        let x, valid = false, attempts = 0;
+        while (!valid && attempts < 100) {
             x = minX + Math.random() * (maxX - minX);
-            if (x > forbiddenLeft && x < forbiddenRight) { attempts++; continue; }
+            if (x > fL && x < fR) { attempts++; continue; }
             let tooClose = false;
-            for (let t of trees) {
-                if (Math.abs(t.x - x) < 8) { tooClose = true; break; }
-            }
-            if (!tooClose) validPosition = true;
-            else attempts++;
+            for (let t of trees) if (Math.abs(t.x - x) < 8) { tooClose = true; break; }
+            if (!tooClose) valid = true; else attempts++;
         }
-        if (validPosition) {
+        if (valid) {
             const type = pickTreeType();
             const art = getTreeArt(type);
             const treeTopY = groundY - art.length;
@@ -301,33 +285,44 @@ function generateTrees(width, height, groundY, housePos) {
 }
 
 // ============================================================
-// Кусты — NEW
+// Кусты (несколько видов)
 // ============================================================
 function generateBushes(width, height, groundY, housePos, trees) {
     const result = [];
     if (Math.random() > CONFIG.bushProbability) return result;
 
     const count = 1 + Math.floor(Math.random() * 4);
-    const art = BUSH_ASCII;
-    const w = Math.max(...art.map(r => r.length));
-    const h = art.length;
 
     for (let i = 0; i < count; i++) {
-        const x = 2 + Math.floor(Math.random() * (width - w - 4));
-        // Не накладываем на дом
-        if (housePos && x + w > housePos.x - 1 && x < housePos.x + housePos.width + 1) continue;
-        // Не слишком близко к деревьям
-        let tooClose = false;
-        for (let t of trees) if (Math.abs(t.x - x) < 4) { tooClose = true; break; }
-        if (tooClose) continue;
+        const art = BUSH_ARTS[Math.floor(Math.random() * BUSH_ARTS.length)];
+        const w = Math.max(...art.map(r => r.length));
+        const h = art.length;
 
-        result.push({ x, y: groundY - h, art, width: w, height: h });
+        let placed = false;
+        for (let attempt = 0; attempt < 15 && !placed; attempt++) {
+            const x = 2 + Math.floor(Math.random() * (width - w - 4));
+
+            // не пересекаемся с домом
+            if (housePos && x + w > housePos.x - 1 && x < housePos.x + housePos.width + 1) continue;
+
+            // не слишком близко к деревьям
+            let tooClose = false;
+            for (let t of trees) if (Math.abs(t.x - x) < 3) { tooClose = true; break; }
+            if (tooClose) continue;
+
+            // не пересекаемся с другими кустами
+            for (let b of result) if (Math.abs(b.x - x) < w) { tooClose = true; break; }
+            if (tooClose) continue;
+
+            result.push({ x, y: groundY - h, art, width: w, height: h });
+            placed = true;
+        }
     }
     return result;
 }
 
 // ============================================================
-// Снеговик — NEW
+// Снеговик
 // ============================================================
 function generateSnowman(width, height, groundY, housePos, trees) {
     if (!weatherData) return null;
@@ -340,46 +335,48 @@ function generateSnowman(width, height, groundY, housePos, trees) {
     const w = Math.max(...art.map(r => r.length));
     const h = art.length;
 
-    let x;
-    // Рядом с домом или в случайном месте
-    if (housePos && Math.random() < 0.7) {
-        const side = Math.random() < 0.5 ? -1 : 1;
-        if (side < 0) {
-            x = housePos.x - w - 2;
-            if (x < 2) x = housePos.x + housePos.width + 2;
+    for (let attempt = 0; attempt < 30; attempt++) {
+        let x;
+        if (housePos && Math.random() < 0.6) {
+            const side = Math.random() < 0.5 ? -1 : 1;
+            x = side < 0
+                ? housePos.x - w - 2
+                : housePos.x + housePos.width + 2;
         } else {
-            x = housePos.x + housePos.width + 2;
+            x = 2 + Math.floor(Math.random() * (width - w - 4));
         }
-    } else {
-        x = 2 + Math.floor(Math.random() * (width - w - 4));
+
+        if (x < 2 || x + w >= width - 2) continue;
+
+        // не пересекаемся с домом
+        if (housePos && x + w > housePos.x - 1 && x < housePos.x + housePos.width + 1) continue;
+
+        // не пересекаемся с деревьями
+        let bad = false;
+        for (const t of trees) {
+            if (x + w > t.x && x < t.x + t.width) { bad = true; break; }
+        }
+        if (bad) continue;
+
+        return { x, y: groundY - h, art, width: w, height: h };
     }
-
-    if (x < 0 || x + w >= width) return null;
-
-    return { x, y: groundY - h, art, width: w, height: h };
+    return null;
 }
 
 // ============================================================
-// Ветер / Давление
+// Ветер / Давление / Труба
 // ============================================================
 function degToCompass(deg) {
-    const directions = ['С', 'ССВ', 'СВ', 'ВСВ', 'В', 'ВЮВ', 'ЮВ', 'ЮЮВ', 'Ю', 'ЮЮЗ', 'ЮЗ', 'ЗЮЗ', 'З', 'ЗСЗ', 'СЗ', 'ССЗ'];
-    const index = Math.round(deg / 22.5) % 16;
-    return directions[index];
+    const dirs = ['С','ССВ','СВ','ВСВ','В','ВЮВ','ЮВ','ЮЮВ','Ю','ЮЮЗ','ЮЗ','ЗЮЗ','З','ЗСЗ','СЗ','ССЗ'];
+    return dirs[Math.round(deg / 22.5) % 16];
 }
 
-function hPaToMmHg(hPa) {
-    return Math.round(hPa * 0.750062);
-}
+function hPaToMmHg(hPa) { return Math.round(hPa * 0.750062); }
 
 function getChimneyPosition() {
     if (!housePos) return { x: -100, y: -100 };
-    const houseType = housePos.type;
-    if (houseType === 0) {
-        return { x: housePos.x + 16, y: housePos.y + 4 };
-    } else {
-        return { x: housePos.x + 18, y: housePos.y + 5 };
-    }
+    if (housePos.type === 0) return { x: housePos.x + 16, y: housePos.y + 4 };
+    return { x: housePos.x + 18, y: housePos.y + 5 };
 }
 
 // ============================================================
@@ -387,22 +384,14 @@ function getChimneyPosition() {
 // ============================================================
 function applyFogToColor(color, fogEnabled) {
     if (!fogEnabled) return color;
-    const match = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-    if (!match) return color;
-    const r = parseInt(match[1]);
-    const g = parseInt(match[2]);
-    const b = parseInt(match[3]);
-    const f = 0.5;
+    const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+    if (!m) return color;
+    const r = +m[1], g = +m[2], b = +m[3], f = 0.5;
     return `rgb(${Math.floor(r*(1-f)+128*f)},${Math.floor(g*(1-f)+128*f)},${Math.floor(b*(1-f)+128*f)})`;
 }
 
-function getColorForTime(dayColor, nightColor, isDay) {
-    return isDay ? dayColor : nightColor;
-}
-
-function rgb(r, g, b) {
-    return `rgb(${r},${g},${b})`;
-}
+function getColorForTime(dayColor, nightColor, isDay) { return isDay ? dayColor : nightColor; }
+function rgb(r, g, b) { return `rgb(${r},${g},${b})`; }
 
 function isSnowyNow() {
     if (!weatherData) return false;
@@ -411,11 +400,6 @@ function isSnowyNow() {
 }
 
 function getHouseColor(char, isDay) {
-    const snowy = isSnowyNow();
-    // Снег на "крыше" — символы L
-    if (snowy && char === 'L') {
-        return applyFogToColor(rgb(240, 245, 255), animationState.fogEnabled);
-    }
     let color;
     if (char === '(' || char === ')' || char === '_' || char === '~' || char === '^' || char === '=') {
         color = getColorForTime(rgb(180, 60, 60), rgb(100, 30, 30), isDay);
@@ -424,16 +408,10 @@ function getHouseColor(char, isDay) {
     } else if (char === '.' || char === '-' || char === '+') {
         color = getColorForTime(rgb(210, 180, 140), rgb(100, 70, 40), isDay);
     } else if (char === 'L') {
-        // L вне зимы — тёмная крыша
         color = getColorForTime(rgb(140, 90, 60), rgb(70, 40, 25), isDay);
     } else {
         color = getColorForTime(rgb(160, 120, 80), rgb(80, 50, 30), isDay);
     }
-    return applyFogToColor(color, animationState.fogEnabled);
-}
-
-function getTreeColor(isDay) {
-    const color = getColorForTime(rgb(34, 139, 34), rgb(0, 60, 0), isDay);
     return applyFogToColor(color, animationState.fogEnabled);
 }
 
@@ -456,33 +434,18 @@ function getStarColorWithType(brightness, type) {
     return applyFogToColor(rgb(Math.floor(r*f), Math.floor(g*f), Math.floor(b*f)), animationState.fogEnabled);
 }
 
-function getMoonColor() {
-    return applyFogToColor(rgb(240, 240, 220), animationState.fogEnabled);
-}
-function getSunColor() {
-    return applyFogToColor(rgb(255, 255, 100), animationState.fogEnabled);
-}
-function getBirdColor(isDay) {
-    return applyFogToColor(getColorForTime(rgb(50,50,50), rgb(30,30,30), isDay), animationState.fogEnabled);
-}
-function getAirplaneColor() {
-    return applyFogToColor(rgb(200, 200, 200), animationState.fogEnabled);
-}
+function getMoonColor()  { return applyFogToColor(rgb(240, 240, 220), animationState.fogEnabled); }
+function getSunColor()   { return applyFogToColor(rgb(255, 255, 100), animationState.fogEnabled); }
+function getBirdColor(isDay) { return applyFogToColor(getColorForTime(rgb(50,50,50), rgb(30,30,30), isDay), animationState.fogEnabled); }
+function getAirplaneColor() { return applyFogToColor(rgb(200, 200, 200), animationState.fogEnabled); }
+
 function getRainColor() {
-    const hues = [
-        rgb(100,150,255), rgb(70,130,255), rgb(135,206,250),
-        rgb(173,216,230), rgb(176,224,230), rgb(65,105,225)
-    ];
+    const hues = [rgb(100,150,255), rgb(70,130,255), rgb(135,206,250), rgb(173,216,230), rgb(176,224,230), rgb(65,105,225)];
     return hues[Math.floor(Math.random() * hues.length)];
 }
 function getSnowColor() {
-    const hues = [
-        rgb(255,255,255), rgb(240,248,255), rgb(230,230,250),
-        rgb(211,211,211), rgb(220,220,220), rgb(255,250,250)
-    ];
-    return hues[Math.floor(Math.random() * hues.length)];
+    return SNOW_PALETTE[Math.floor(Math.random() * SNOW_PALETTE.length)];
 }
-// фикс: теперь принимает (age, maxAge) — раньше вызывался без аргументов
 function getLightningColor(age, maxAge) {
     if (maxAge <= 0) return rgb(255, 255, 255);
     const intensity = 1 - (age / maxAge);
@@ -504,8 +467,10 @@ function getSnowmanColor(isDay) {
     return applyFogToColor(getColorForTime(rgb(245, 248, 255), rgb(180, 190, 210), isDay), animationState.fogEnabled);
 }
 function getSnowmanAccentColor(isDay) {
-    // Морковка-нос и пуговицы
     return applyFogToColor(getColorForTime(rgb(255, 140, 0), rgb(180, 80, 0), isDay), animationState.fogEnabled);
+}
+function getRoofSnowColor() {
+    return applyFogToColor(ROOF_SNOW_COLOR, animationState.fogEnabled);
 }
 
 // ============================================================
@@ -518,40 +483,30 @@ function julianDate(year, month, day) {
     const B = 2 - A + Math.floor(A / 4);
     return Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (M + 1)) + day + B - 1524.5;
 }
-
 function fract(x) { return x - Math.floor(x); }
-
 function computeMoonPhaseInfo(date) {
-    const year = date.getUTCFullYear();
-    const month = date.getUTCMonth() + 1;
-    const day = date.getUTCDate();
-    const JD = julianDate(year, month, day);
-    const synodicMonth = 29.530588853;
-    let IP = fract((JD - 2451550.1) / synodicMonth);
-    const ageDays = IP * synodicMonth;
+    const JD = julianDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+    const IP = fract((JD - 2451550.1) / 29.530588853);
+    const age = IP * 29.530588853;
 
-    let phaseIndex;
-    if (ageDays < 1.84566) phaseIndex = 0;
-    else if (ageDays < 5.53699) phaseIndex = 1;
-    else if (ageDays < 9.22831) phaseIndex = 2;
-    else if (ageDays < 12.91963) phaseIndex = 3;
-    else if (ageDays < 16.61096) phaseIndex = 4;
-    else if (ageDays < 20.30228) phaseIndex = 5;
-    else if (ageDays < 23.99361) phaseIndex = 6;
-    else if (ageDays < 27.68493) phaseIndex = 7;
-    else phaseIndex = 0;
+    let idx;
+    if (age < 1.84566) idx = 0;
+    else if (age < 5.53699) idx = 1;
+    else if (age < 9.22831) idx = 2;
+    else if (age < 12.91963) idx = 3;
+    else if (age < 16.61096) idx = 4;
+    else if (age < 20.30228) idx = 5;
+    else if (age < 23.99361) idx = 6;
+    else if (age < 27.68493) idx = 7;
+    else idx = 0;
 
-    const phaseNames = ["Новолуние","Молодая Луна","Первая четверть","Прибывающая Луна",
-                        "Полнолуние","Убывающая Луна","Последняя четверть","Старая Луна"];
-    return { index: phaseIndex, name: phaseNames[phaseIndex], ageDays };
+    const names = ["Новолуние","Молодая Луна","Первая четверть","Прибывающая Луна","Полнолуние","Убывающая Луна","Последняя четверть","Старая Луна"];
+    return { index: idx, name: names[idx], ageDays: age };
 }
-
-function getMoonPhase(date = new Date()) {
-    return computeMoonPhaseInfo(date).index;
-}
+function getMoonPhase(date = new Date()) { return computeMoonPhaseInfo(date).index; }
 
 // ============================================================
-// Mock / Real weather
+// Погода (mock + real)
 // ============================================================
 function generateMockWeather() {
     const seasons = ['зима', 'весна', 'лето', 'осень'];
@@ -572,7 +527,7 @@ function generateMockWeather() {
     const temp = Math.round(baseTemp);
     const feelsLike = Math.round(temp - 2 + Math.random() * 4);
 
-    const weatherTypes = [
+    const types = [
         { id: 800, main: 'Clear', description: 'ясно' },
         { id: 801, main: 'Clouds', description: 'облачно' },
         { id: 802, main: 'Clouds', description: 'пасмурно' },
@@ -581,7 +536,7 @@ function generateMockWeather() {
         { id: 700, main: 'Mist', description: 'туман' },
         { id: 200, main: 'Thunderstorm', description: 'гроза' },
     ];
-    const weather = weatherTypes[Math.floor(Math.random() * weatherTypes.length)];
+    const weather = types[Math.floor(Math.random() * types.length)];
 
     return {
         temp, feelsLike,
@@ -608,21 +563,19 @@ async function fetchWeather() {
         useMockWeather();
         return;
     }
-
     isTestMode = false;
     hudElements.testModeIndicator.classList.add('hidden');
 
     try {
         const url = `https://api.openweathermap.org/data/2.5/weather?lat=${CONFIG.lat}&lon=${CONFIG.lon}&appid=${CONFIG.apiKey}&units=${CONFIG.units}&lang=${CONFIG.lang}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Ошибка получения погоды');
-        const data = await response.json();
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('Ошибка получения погоды');
+        const data = await r.json();
 
         let precipitation = 0;
         if (data.rain) precipitation = data.rain['1h'] || data.rain['3h'] || 0;
         else if (data.snow) precipitation = data.snow['1h'] || data.snow['3h'] || 0;
 
-        const date = new Date(data.dt * 1000);
         weatherData = {
             temp: Math.round(data.main.temp),
             feelsLike: Math.round(data.main.feels_like),
@@ -637,13 +590,13 @@ async function fetchWeather() {
             isDay: isDayTime(data.sys.sunrise, data.sys.sunset),
             cityName: data.name || CONFIG.locationName,
             pressure: data.main.pressure,
-            season: getSeasonFromDate(date),
+            season: getSeasonFromDate(new Date(data.dt * 1000)),
         };
 
         animationState.moonPhase = getMoonPhase();
         updateHUD();
         resetAnimations();
-        regenerateScene();     // пересобираем сцену под новую погоду (для снеговика, кустов)
+        regenerateScene();
     } catch (error) {
         console.error('Weather fetch error:', error);
         hudElements.location.textContent = 'Ошибка загрузки';
@@ -732,20 +685,19 @@ function generateConstellation() {
         { x: 23, y: 3 }, { x: 15, y: 4 }, { x: 21, y: 5 }
     ];
     const startX = 5, startY = 3;
-    const constellation = [];
+    const out = [];
     for (const p of pattern) {
-        const px = p.x + startX;
-        const py = p.y + startY;
+        const px = p.x + startX, py = p.y + startY;
         if (px >= 0 && px < CONFIG.width && py >= 0 && py < CONFIG.height) {
             const color = (p.x === 23 && p.y === 3) ? rgb(255,255,150) : rgb(220,240,255);
-            constellation.push({ x: px, y: py, color });
+            out.push({ x: px, y: py, color });
         }
     }
-    return constellation;
+    return out;
 }
 
 // ============================================================
-// Сброс анимаций под новую погоду
+// resetAnimations
 // ============================================================
 function resetAnimations() {
     if (!weatherData) return;
@@ -795,7 +747,6 @@ function resetAnimations() {
             const x = Math.random() * CONFIG.width;
             const y = Math.random() * (CONFIG.height - 5);
             if (isPointInAnyObject(x, y)) continue;
-
             const rand = Math.random();
             let colorType;
             if (rand < 0.7) colorType = 'white';
@@ -843,29 +794,21 @@ function resetAnimations() {
     const isLeavesSeason = (weatherData.season === 'лето' || weatherData.season === 'осень') && isDay;
     if (isLeavesSeason && trees.length > 0) {
         const leavesPerTree = weatherData.season === 'лето' ? 0.5 : 1;
-        const scale = CONFIG.width / 100;
-        const totalLeaves = Math.floor(leavesPerTree * trees.length * scale);
+        const totalLeaves = Math.floor(leavesPerTree * trees.length * (CONFIG.width / 100));
         for (let i = 0; i < totalLeaves; i++) {
             const tree = trees[Math.floor(Math.random() * trees.length)];
             const art = getTreeArt(tree.type);
-            const treeWidth = Math.max(...art.map(row => row.length));
-            const treeHeight = art.length;
-
-            const x = tree.x + Math.random() * treeWidth;
-            const y = tree.y + Math.random() * (treeHeight * 0.6);
-
+            const tW = Math.max(...art.map(row => row.length));
+            const tH = art.length;
+            const x = tree.x + Math.random() * tW;
+            const y = tree.y + Math.random() * (tH * 0.6);
             let vy = 0.2 + Math.random() * 0.5;
             let vx = 0;
             if (Math.abs(windVx) > 0.5) vx = windVx > 0 ? vy : -vy;
             vx += (Math.random() - 0.5) * 0.2;
-
             let color;
-            if (weatherData.season === 'лето') {
-                color = rgb(50, 100 + Math.floor(Math.random() * 100), 50);
-            } else {
-                color = getLeafColor();
-            }
-
+            if (weatherData.season === 'лето') color = rgb(50, 100 + Math.floor(Math.random() * 100), 50);
+            else color = getLeafColor();
             animationState.leaves.push({
                 x, y, vx, vy,
                 char: ['+', '*', '~', '.'][Math.floor(Math.random() * 4)],
@@ -880,34 +823,26 @@ function resetAnimations() {
     const isThunder = weatherId >= 200 && weatherId < 300;
     const isDrizzle = weatherId >= 300 && weatherId < 400;
 
-    const MAX_PARTICLES_RAIN = 80;
-    const MAX_PARTICLES_THUNDER = 100;
-    const MAX_PARTICLES_SNOW = 60;
-    const MIN_PARTICLES = 5;
-    const PRECIP_MAX_RAIN = 10;
-    const PRECIP_MAX_SNOW = 5;
-
+    const MAX_R = 80, MAX_T = 100, MAX_S = 60, MIN_P = 5;
     let baseParticleCount = 0;
     if (isRain || isDrizzle || isThunder) {
-        const intensity = Math.min(1, precipitation / PRECIP_MAX_RAIN);
-        const maxForType = isThunder ? MAX_PARTICLES_THUNDER : MAX_PARTICLES_RAIN;
-        baseParticleCount = Math.floor(MIN_PARTICLES + (maxForType - MIN_PARTICLES) * intensity);
+        const intensity = Math.min(1, precipitation / 10);
+        const maxT = isThunder ? MAX_T : MAX_R;
+        baseParticleCount = Math.floor(MIN_P + (maxT - MIN_P) * intensity);
     } else if (isSnow) {
-        const intensity = Math.min(1, precipitation / PRECIP_MAX_SNOW);
-        baseParticleCount = Math.floor(MIN_PARTICLES + (MAX_PARTICLES_SNOW - MIN_PARTICLES) * intensity);
+        const intensity = Math.min(1, precipitation / 5);
+        baseParticleCount = Math.floor(MIN_P + (MAX_S - MIN_P) * intensity);
     }
     const count = Math.floor(baseParticleCount * (CONFIG.width / 100));
 
     if (isRain || isDrizzle || isThunder) {
         for (let i = 0; i < count; i++) {
             let vy = 4 + Math.random() * 3;
-            let vx = 0;
-            let char = '|';
+            let vx = 0, char = '|';
             if (Math.abs(windVx) > 0.5) {
                 if (windVx > 0) { char = '\\'; vx = vy; }
                 else { char = '/'; vx = -vy; }
             }
-            // ФИКС: раньше вызывался getLightningColor() без аргументов
             const col = (isThunder && Math.random() > 0.95) ? getLightningColor(0, 1) : getRainColor();
             animationState.particles.push({
                 x: Math.random() * CONFIG.width,
@@ -931,14 +866,14 @@ function resetAnimations() {
 
     animationState.fogEnabled = (weatherId >= 700 && weatherId < 800);
 
-    // Дым из трубы
+    // Дым
     if (!isRain && !isThunder && !isSnow && housePos) {
-        const chimney = getChimneyPosition();
-        if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
+        const ch = getChimneyPosition();
+        if (ch.x >= 0 && ch.x < CONFIG.width && ch.y >= 0 && ch.y < CONFIG.height) {
             for (let i = 0; i < 15; i++) {
                 animationState.smoke.push({
-                    x: chimney.x + (Math.random() - 0.5) * 2,
-                    y: chimney.y - 2 - Math.random() * 2,
+                    x: ch.x + (Math.random() - 0.5) * 2,
+                    y: ch.y - 2 - Math.random() * 2,
                     speedY: 0.1 + Math.random() * 0.2,
                     drift: (weatherData.windSpeed * 0.01) * (Math.random() - 0.5) + (weatherData.windSpeed * 0.02) * (Math.random() > 0.5 ? 1 : -1),
                     age: 0,
@@ -983,58 +918,73 @@ const PINE_TREE_ASCII = [
     "       , -=-~  .-^- _"
 ];
 
-// NEW: Дуб
+// Дуб — в стиле TREE_ASCII, с диагональными ветками
 const OAK_TREE_ASCII = [
-    "         ###  ###  ###",
-    "       ####  ####  ####",
-    "      ###  ###   ###  ##",
-    "     ####  ####  ####  ##",
-    "    ###  ###   ###  ###  #",
-    "     ####  ####  ####  ##",
-    "       ###  ###   ###  ##",
-    "          ###  ###  ###",
-    "             } {",
-    "             } {",
-    "             { }",
-    "       , -=-~{ .-^- _"
+    "          ### # ## ###",
+    "        #### #\\##/ # ####",
+    "       ### ##\\/##\\/## ###",
+    "      #### #/## ##\\# ####",
+    "     ### ##\\/## ##\\/## ###",
+    "      #### #\\## ##/ # ####",
+    "       ### ##/\\##/\\## ###",
+    "          ### # ## ###",
+    "              } {",
+    "              } {",
+    "              { }",
+    "        , -=-~{ .-^- _"
 ];
 
-// NEW: Берёза
+// Берёза — плотная крона из точек и звёздочек, тонкий ствол
 const BIRCH_TREE_ASCII = [
-    "     *  .  *  .  *",
-    "   .  *  .  *  .  *  .",
-    "     *  .  *  .  *",
-    "   .  *  .  *  .  *",
-    "     *  .  *  .  *",
-    "        \\ | /",
+    "      . *. .",
+    "    * .*. * . *",
+    "   . *. * .*. * .",
+    "    * .*. * . *",
+    "   . *. * .*. * .",
+    "    * .*. * . *",
+    "      . *. .",
     "         \\|/",
     "          |",
-    "         /|\\",
     "          |",
     "          |",
     "   , -=-~  .-^- _"
 ];
 
-// NEW: Куст
-const BUSH_ASCII = [
-    "     .--.   .--. ",
-    "   .(    ).-(   )",
-    "  (_____________)",
-    "   \\/\\/\\/\\/\\/\\/ "
+// Кусты — 4 вида, по 3 строки
+const BUSH_ARTS = [
+    [
+        "     ###",
+        "   #######",
+        " ## # ## ##"
+    ],
+    [
+        "  ##  ##  ##",
+        " ## ### ## ###",
+        "##############"
+    ],
+    [
+        "    ## #",
+        "  ## ####",
+        " ## ### ##"
+    ],
+    [
+        " # # ## # #",
+        "## # ## # ##"
+    ]
 ];
 
-// NEW: Снеговик (4 строки)
+// Снеговик — 4 строки
 const SNOWMAN_ASCII = [
-    "   .---.",
-    "  ( o o )",
-    "  (  >  )",
-    "  /|   |\\"
+    "    ___",
+    "   (o o)",
+    "  /( . )\\",
+    "   ( . )"
 ];
 
 const TREE_ARTS = {
-    tree: TREE_ASCII,
-    pine: PINE_TREE_ASCII,
-    oak: OAK_TREE_ASCII,
+    tree:  TREE_ASCII,
+    pine:  PINE_TREE_ASCII,
+    oak:   OAK_TREE_ASCII,
     birch: BIRCH_TREE_ASCII,
 };
 
@@ -1084,7 +1034,7 @@ const HOUSE_TYPE1 = [
     "       ||[][][][][]||_-`----'-_||][][][][]||"
 ];
 
-// Облака (оригинальные + новые)
+// Облака
 const CLOUD_SHAPES = [
     [ "   .--.   ", " .-(    ). ", "(___.__)_)" ],
     [ "      _  _   ", "    ( `   )_ ", "   (    )    `)", "    \\_  (___  )" ],
@@ -1092,16 +1042,19 @@ const CLOUD_SHAPES = [
     [ "   _  _   ", "  ( `   )_ ", " (    )   `)", "  `--'     " ]
 ];
 
-// NEW: дополнительные формы облаков
+// Дополнительные облака (без грозового). Перистое — широкое, 5 строк.
 const CLOUD_SHAPES_EXTRA = [
     // Кучевое
     [ "    .--.    ", " .-(    )-. ", "(__________)" ],
-    // Перистое
-    [ "  ~~~~    ~~~~  ", " ~~~~~~  ~~~~~~ " ],
-    // Грозовое
-    [ "   .-.  .-.   ", " .(   )(   ). ", "(____________)", "  V V V V V V  " ],
+    // Перистое — широкое, многослойное
+    [
+        "   ~~~~~      ~~~~~   ",
+        "  ~~~~~~~~~~~~~~~~~~  ",
+        " ~~~~~~~~~~~~~~~~~~~~~~ ",
+        "   ~~~~~    ~~~    ~~~~  "
+    ],
     // Плотное
-    [ "     ___ ___   ", "   .'   Y   `.  ", "  (___________ )", "   `--.____.--' " ],
+    [ "     ___ ___   ", "   .'   Y   `.  ", "  (___________ )", "   `--.____.--' " ]
 ];
 
 const ALL_CLOUD_SHAPES = [...CLOUD_SHAPES, ...CLOUD_SHAPES_EXTRA];
@@ -1172,7 +1125,6 @@ const MOON_PHASES = [
         "      `-.::''    "
     ]
 ];
-
 const MOON_PHASE_MAP = [4, 5, 6, 7, 0, 1, 2, 3];
 
 const AIRPLANE_ASCII = [
@@ -1210,14 +1162,9 @@ function generateLightningBranch(startX, startY, steps, parentDx, parentDy, grou
         if (dx > 1) dx = 1;
         x += dx; y += dy;
         if (x < 0 || x >= CONFIG.width || y >= CONFIG.height) break;
-
         let char = dx < 0 ? '/' : (dx > 0 ? '\\' : '|');
         points.push({ x, y, char });
-
-        if (y >= groundY || isSolidAt(x, y)) {
-            points[points.length - 1].char = '*';
-            break;
-        }
+        if (y >= groundY || isSolidAt(x, y)) { points[points.length - 1].char = '*'; break; }
     }
     return points;
 }
@@ -1228,7 +1175,6 @@ function generateLightning(startX, startY) {
     const points = [{ x: sx, y: sy, char: '+' }];
     let x = sx, y = sy;
     const maxSteps = Math.ceil(CONFIG.height - sy) + 30;
-
     for (let i = 0; i < maxSteps; i++) {
         let dx = Math.round((Math.random() - 0.5) * 3);
         let dy = 1;
@@ -1239,17 +1185,10 @@ function generateLightning(startX, startY) {
         if (x < 0) x = 0;
         if (x >= CONFIG.width) x = CONFIG.width - 1;
         if (y >= CONFIG.height) break;
-
         let char = dx < 0 ? '/' : (dx > 0 ? '\\' : '|');
         points.push({ x, y, char });
-
-        if (y >= groundY || isSolidAt(x, y)) {
-            points[points.length - 1].char = '*';
-            break;
-        }
-        if (Math.random() < 0.2) {
-            points.push(...generateLightningBranch(x, y, 5, dx, dy, groundY));
-        }
+        if (y >= groundY || isSolidAt(x, y)) { points[points.length - 1].char = '*'; break; }
+        if (Math.random() < 0.2) points.push(...generateLightningBranch(x, y, 5, dx, dy, groundY));
     }
     return points;
 }
@@ -1260,13 +1199,10 @@ function generateLightning(startX, startY) {
 function renderColoredBuffer(charBuffer, colorBuffer) {
     let html = '';
     for (let y = 0; y < charBuffer.length; y++) {
-        const row = charBuffer[y];
-        const colorRow = colorBuffer[y];
-        let lastColor = null;
-        let segment = '';
+        const row = charBuffer[y], colorRow = colorBuffer[y];
+        let lastColor = null, segment = '';
         for (let x = 0; x < row.length; x++) {
-            const ch = row[x];
-            const color = colorRow[x];
+            const ch = row[x], color = colorRow[x];
             if (color !== lastColor) {
                 if (segment) html += `<span style="color:${lastColor}">${segment}</span>`;
                 lastColor = color;
@@ -1291,11 +1227,9 @@ function getFoliageColor(season, isDay) {
     }
     return applyFogToColor(baseColor, animationState.fogEnabled);
 }
-
 function getTrunkColor(isDay) {
     return applyFogToColor(isDay ? rgb(101, 67, 33) : rgb(60, 40, 20), animationState.fogEnabled);
 }
-
 function getGroundColor(season, isDay) {
     let baseColor;
     switch (season) {
@@ -1327,7 +1261,7 @@ function fillObjectBackground(art, x0, y0, color, charBuffer, colorBuffer) {
 }
 
 // ============================================================
-// Сборка сцены
+// Сцена
 // ============================================================
 function buildScene() {
     const charBuffer = Array(CONFIG.height).fill().map(() => Array(CONFIG.width).fill(' '));
@@ -1351,24 +1285,22 @@ function buildScene() {
     // Звёзды
     if (weatherData && !weatherData.isDay) {
         for (const star of animationState.stars) {
-            const x = Math.floor(star.x);
-            const y = Math.floor(star.y);
+            const x = Math.floor(star.x), y = Math.floor(star.y);
             if (y < groundY && x >= 0 && x < CONFIG.width) {
-                const brightness = star.brightnessBase * (0.7 + 0.3 * Math.sin(animationState.phase * star.flickerSpeed + star.flickerPhase));
+                const b = star.brightnessBase * (0.7 + 0.3 * Math.sin(animationState.phase * star.flickerSpeed + star.flickerPhase));
                 let char = '.';
-                if (brightness > 0.8) char = '+';
-                else if (brightness > 0.5) char = '*';
-                else if (brightness > 0.2) char = '.';
+                if (b > 0.8) char = '+';
+                else if (b > 0.5) char = '*';
+                else if (b > 0.2) char = '.';
                 else continue;
                 charBuffer[y][x] = char;
-                colorBuffer[y][x] = getStarColorWithType(brightness, star.colorType);
+                colorBuffer[y][x] = getStarColorWithType(b, star.colorType);
             }
         }
         for (const star of animationState.constellation) {
-            const x = star.x, y = star.y;
-            if (y < groundY && x >= 0 && x < CONFIG.width) {
-                charBuffer[y][x] = '*';
-                colorBuffer[y][x] = star.color;
+            if (star.y < groundY && star.x >= 0 && star.x < CONFIG.width) {
+                charBuffer[star.y][star.x] = '*';
+                colorBuffer[star.y][star.x] = star.color;
             }
         }
     }
@@ -1377,15 +1309,11 @@ function buildScene() {
     for (const meteor of animationState.meteors) {
         for (let i = 0; i < meteor.trail.length; i++) {
             const t = meteor.trail[i];
-            const tx = Math.floor(t.x);
-            const ty = Math.floor(t.y);
+            const tx = Math.floor(t.x), ty = Math.floor(t.y);
             if (ty < groundY && tx >= 0 && tx < CONFIG.width) {
                 let trailChar;
                 if (i === 0) trailChar = 'O';
-                else {
-                    const r = Math.random();
-                    trailChar = r < 0.33 ? '*' : (r < 0.66 ? '+' : '.');
-                }
+                else { const r = Math.random(); trailChar = r < 0.33 ? '*' : (r < 0.66 ? '+' : '.'); }
                 charBuffer[ty][tx] = trailChar;
                 const b = 1.0 - i * 0.15;
                 colorBuffer[ty][tx] = applyFogToColor(rgb(Math.floor(255*b), Math.floor(255*b), Math.floor(200*b)), animationState.fogEnabled);
@@ -1393,33 +1321,31 @@ function buildScene() {
         }
     }
 
-    // Солнце или Луна
+    // Солнце / Луна
     if (weatherData) {
         if (!weatherData.isDay) {
             const moonArt = MOON_PHASES[MOON_PHASE_MAP[animationState.moonPhase]];
-            const startX = CONFIG.width - 20;
-            fillObjectBackground(moonArt, startX, 1, '#000', charBuffer, colorBuffer);
-            for (let i = 0; i < moonArt.length; i++) {
+            const sx = CONFIG.width - 20;
+            fillObjectBackground(moonArt, sx, 1, '#000', charBuffer, colorBuffer);
+            for (let i = 0; i < moonArt.length; i++)
                 for (let j = 0; j < moonArt[i].length; j++) {
-                    const x = startX + j, y = 1 + i;
+                    const x = sx + j, y = 1 + i;
                     if (x < CONFIG.width && y < groundY && moonArt[i][j] !== ' ') {
                         charBuffer[y][x] = moonArt[i][j];
                         colorBuffer[y][x] = getMoonColor();
                     }
                 }
-            }
         } else {
-            const startX = CONFIG.width - 25;
-            fillObjectBackground(SUN_ASCII, startX, 1, '#000', charBuffer, colorBuffer);
-            for (let i = 0; i < SUN_ASCII.length; i++) {
+            const sx = CONFIG.width - 25;
+            fillObjectBackground(SUN_ASCII, sx, 1, '#000', charBuffer, colorBuffer);
+            for (let i = 0; i < SUN_ASCII.length; i++)
                 for (let j = 0; j < SUN_ASCII[i].length; j++) {
-                    const x = startX + j, y = 1 + i;
+                    const x = sx + j, y = 1 + i;
                     if (x < CONFIG.width && y < groundY && SUN_ASCII[i][j] !== ' ') {
                         charBuffer[y][x] = SUN_ASCII[i][j];
                         colorBuffer[y][x] = getSunColor();
                     }
                 }
-            }
         }
     }
 
@@ -1428,7 +1354,7 @@ function buildScene() {
         const shape = ALL_CLOUD_SHAPES[cloud.shape] || ALL_CLOUD_SHAPES[0];
         const cx = Math.floor(cloud.x), cy = Math.floor(cloud.y);
         fillObjectBackground(shape, cx, cy, '#000', charBuffer, colorBuffer);
-        for (let i = 0; i < shape.length; i++) {
+        for (let i = 0; i < shape.length; i++)
             for (let j = 0; j < shape[i].length; j++) {
                 const x = cx + j, y = cy + i;
                 if (x >= 0 && x < CONFIG.width && y >= 0 && y < groundY && shape[i][j] !== ' ') {
@@ -1436,13 +1362,12 @@ function buildScene() {
                     colorBuffer[y][x] = getCloudColor(isDay);
                 }
             }
-        }
     }
 
     // Деревья
     for (const tree of trees) {
         const art = getTreeArt(tree.type);
-        for (let i = 0; i < art.length; i++) {
+        for (let i = 0; i < art.length; i++)
             for (let j = 0; j < art[i].length; j++) {
                 const ch = art[i][j];
                 if (ch === ' ') continue;
@@ -1453,13 +1378,12 @@ function buildScene() {
                 if ('|{}'.includes(ch)) colorBuffer[y][x] = getTrunkColor(isDay);
                 else colorBuffer[y][x] = getFoliageColor(weatherData.season, isDay);
             }
-        }
     }
 
-    // Кусты — NEW
+    // Кусты
     for (const bush of bushes) {
         const art = bush.art;
-        for (let i = 0; i < art.length; i++) {
+        for (let i = 0; i < art.length; i++)
             for (let j = 0; j < art[i].length; j++) {
                 const ch = art[i][j];
                 if (ch === ' ') continue;
@@ -1469,30 +1393,27 @@ function buildScene() {
                 charBuffer[y][x] = ch;
                 colorBuffer[y][x] = getFoliageColor(weatherData.season, isDay);
             }
-        }
     }
 
-    // Снеговик — NEW
+    // Снеговик
     if (snowman) {
         const art = snowman.art;
-        for (let i = 0; i < art.length; i++) {
+        for (let i = 0; i < art.length; i++)
             for (let j = 0; j < art[i].length; j++) {
                 const ch = art[i][j];
                 if (ch === ' ') continue;
                 const x = snowman.x + j, y = snowman.y + i;
                 if (x < 0 || x >= CONFIG.width || y >= groundY) continue;
                 charBuffer[y][x] = ch;
-                // Нос-морковка и пуговицы - акцентным цветом
                 if (ch === '>' || ch === 'o') colorBuffer[y][x] = getSnowmanAccentColor(isDay);
                 else colorBuffer[y][x] = getSnowmanColor(isDay);
             }
-        }
     }
 
-    // Дом со снегом на крыше
+    // Дом (снег на крыше)
     if (housePos) {
         const houseAscii = getHouseAscii(housePos.type);
-        const houseX = housePos.x, houseY = housePos.y;
+        const hx = housePos.x, hy = housePos.y;
         const snowy = isSnowyNow();
 
         // Маска снега: верхние 1-2 непробельных символа в каждой колонке
@@ -1511,23 +1432,23 @@ function buildScene() {
             }
         }
 
-        fillObjectBackground(houseAscii, houseX, houseY, '#000', charBuffer, colorBuffer);
-        for (let i = 0; i < houseAscii.length; i++) {
+        fillObjectBackground(houseAscii, hx, hy, '#000', charBuffer, colorBuffer);
+        for (let i = 0; i < houseAscii.length; i++)
             for (let j = 0; j < houseAscii[i].length; j++) {
                 const ch = houseAscii[i][j];
                 if (ch === ' ') continue;
-                const x = houseX + j, y = houseY + i;
+                const x = hx + j, y = hy + i;
                 if (x < 0 || x >= CONFIG.width || y < 0 || y >= CONFIG.height) continue;
                 charBuffer[y][x] = ch;
 
-                const isSnowHere = snowy && (ch === 'L' || snowMask[i][j]);
+                const isSnowHere = snowy && (ch === 'L' || (snowMask && snowMask[i][j]));
                 if (isSnowHere) {
-                    colorBuffer[y][x] = applyFogToColor(rgb(240, 245, 255), animationState.fogEnabled);
+                    // Не белым, а цветом снега из палитры
+                    colorBuffer[y][x] = getRoofSnowColor();
                 } else {
                     colorBuffer[y][x] = getHouseColor(ch, isDay);
                 }
             }
-        }
     }
 
     // Птицы
@@ -1549,7 +1470,7 @@ function buildScene() {
     for (const plane of animationState.airplanes) {
         const x = Math.floor(plane.x), y = Math.floor(plane.y);
         if (y < groundY) {
-            for (let i = 0; i < AIRPLANE_ASCII.length; i++) {
+            for (let i = 0; i < AIRPLANE_ASCII.length; i++)
                 for (let j = 0; j < AIRPLANE_ASCII[i].length; j++) {
                     const px = x + j, py = y + i;
                     if (px >= 0 && px < CONFIG.width && py >= 0 && py < groundY && AIRPLANE_ASCII[i][j] !== ' ') {
@@ -1557,7 +1478,6 @@ function buildScene() {
                         colorBuffer[py][px] = getAirplaneColor();
                     }
                 }
-            }
         }
     }
 
@@ -1621,11 +1541,9 @@ function buildScene() {
 
     // Вспышка
     if (animationState.flashAlpha > 0) {
-        for (let y = 0; y < CONFIG.height; y++) {
-            for (let x = 0; x < CONFIG.width; x++) {
+        for (let y = 0; y < CONFIG.height; y++)
+            for (let x = 0; x < CONFIG.width; x++)
                 colorBuffer[y][x] = '#FFFFFF';
-            }
-        }
     }
 
     return renderColoredBuffer(charBuffer, colorBuffer);
@@ -1648,7 +1566,6 @@ function updateAnimations() {
             cloud.y = 2 + Math.random() * 8;
         }
     }
-
     for (const bird of animationState.birds) {
         bird.x += bird.speed;
         bird.frame = (bird.frame + 1) % 2;
@@ -1657,12 +1574,10 @@ function updateAnimations() {
             bird.y = 4 + Math.random() * 8;
         }
     }
-
     for (const plane of animationState.airplanes) {
         plane.x += plane.speed;
         if (plane.x > CONFIG.width + 30) plane.x = -40;
     }
-
     for (const p of animationState.particles) {
         p.x += p.vx;
         p.y += p.vy;
@@ -1671,7 +1586,6 @@ function updateAnimations() {
             p.x = Math.random() * CONFIG.width;
         }
         if (p.x < 0 || p.x > CONFIG.width) p.x = Math.random() * CONFIG.width;
-
         if (p.type === 'rain' && p.y >= groundY - 1 && Math.random() < 0.2) {
             animationState.splashes.push({
                 x: Math.floor(p.x),
@@ -1681,7 +1595,6 @@ function updateAnimations() {
             });
         }
     }
-
     for (const leaf of animationState.leaves) {
         leaf.y += leaf.vy;
         leaf.x += leaf.vx;
@@ -1689,10 +1602,10 @@ function updateAnimations() {
             if (trees.length > 0) {
                 const tree = trees[Math.floor(Math.random() * trees.length)];
                 const art = getTreeArt(tree.type);
-                const treeWidth = Math.max(...art.map(row => row.length));
-                const treeHeight = art.length;
-                leaf.x = tree.x + Math.random() * treeWidth;
-                leaf.y = tree.y + Math.random() * (treeHeight * 0.5);
+                const tW = Math.max(...art.map(row => row.length));
+                const tH = art.length;
+                leaf.x = tree.x + Math.random() * tW;
+                leaf.y = tree.y + Math.random() * (tH * 0.5);
                 leaf.vy = 0.2 + Math.random() * 0.5;
                 leaf.vx = (Math.random() - 0.5) * 0.2;
             } else {
@@ -1701,24 +1614,22 @@ function updateAnimations() {
             }
         }
     }
-
     for (const ff of animationState.fireflies) {
         ff.x += ff.dir * 0.1;
         ff.y += (Math.random() - 0.5) * 0.2;
         if (ff.x < 20 || ff.x > CONFIG.width - 20) ff.dir *= -1;
         if (ff.y < 15 || ff.y > 25) ff.y = 18 + Math.random() * 8;
     }
-
     if (housePos) {
         for (const s of animationState.smoke) {
             s.y -= s.speedY;
             s.x += s.drift;
             s.age++;
             if (s.age > s.maxAge || s.y < 0) {
-                const chimney = getChimneyPosition();
-                if (chimney.x >= 0 && chimney.x < CONFIG.width && chimney.y >= 0 && chimney.y < CONFIG.height) {
-                    s.x = chimney.x + (Math.random() - 0.5) * 2;
-                    s.y = chimney.y - 2 - Math.random() * 2;
+                const ch = getChimneyPosition();
+                if (ch.x >= 0 && ch.x < CONFIG.width && ch.y >= 0 && ch.y < CONFIG.height) {
+                    s.x = ch.x + (Math.random() - 0.5) * 2;
+                    s.y = ch.y - 2 - Math.random() * 2;
                     s.age = 0;
                     s.maxAge = 50 + Math.floor(Math.random() * 50);
                     s.char = ['o', '.', '~', '·'][Math.floor(Math.random() * 4)];
@@ -1728,15 +1639,10 @@ function updateAnimations() {
             }
         }
     }
-
-    animationState.splashes = animationState.splashes.filter(sp => {
-        sp.age++;
-        return sp.age < sp.maxAge;
-    });
+    animationState.splashes = animationState.splashes.filter(sp => { sp.age++; return sp.age < sp.maxAge; });
 
     if (!weatherData.isDay && Math.random() < 0.01) {
-        const angle = 45 * Math.PI / 180;
-        const speed = 1.5;
+        const angle = 45 * Math.PI / 180, speed = 1.5;
         animationState.meteors.push({
             x: CONFIG.width + 5 + Math.random() * 10,
             y: 5 + Math.random() * 10,
@@ -1745,7 +1651,6 @@ function updateAnimations() {
             trail: []
         });
     }
-
     for (let i = animationState.meteors.length - 1; i >= 0; i--) {
         const m = animationState.meteors[i];
         m.x += m.vx;
@@ -1756,32 +1661,25 @@ function updateAnimations() {
             animationState.meteors.splice(i, 1);
         }
     }
-
     for (let i = animationState.lightningStrikes.length - 1; i >= 0; i--) {
         const strike = animationState.lightningStrikes[i];
         strike.age++;
         if (strike.age >= strike.maxAge) animationState.lightningStrikes.splice(i, 1);
     }
-
-    const weatherId = weatherData.weatherId;
-    if (weatherId >= 200 && weatherId < 300) {
+    if (weatherData.weatherId >= 200 && weatherData.weatherId < 300) {
         if (Math.random() < CONFIG.lightningSpawnChance) {
-            let startX, startY;
+            let sx, sy;
             if (animationState.clouds.length > 0) {
                 const cloud = animationState.clouds[Math.floor(Math.random() * animationState.clouds.length)];
-                startX = cloud.x + 5;
-                startY = cloud.y + 2;
+                sx = cloud.x + 5;
+                sy = cloud.y + 2;
             } else {
-                startX = Math.random() * CONFIG.width;
-                startY = 2 + Math.random() * 4;
+                sx = Math.random() * CONFIG.width;
+                sy = 2 + Math.random() * 4;
             }
-            const segments = generateLightning(startX, startY);
-            if (segments.length > 1) {
-                animationState.lightningStrikes.push({
-                    segments,
-                    age: 0,
-                    maxAge: CONFIG.lightningMaxAge
-                });
+            const segs = generateLightning(sx, sy);
+            if (segs.length > 1) {
+                animationState.lightningStrikes.push({ segments: segs, age: 0, maxAge: CONFIG.lightningMaxAge });
                 animationState.flashAlpha = 1;
             }
         }
@@ -1810,14 +1708,8 @@ async function init() {
     clockTimer = setInterval(updateClock, 1000);
     updateClock();
 
-    window.addEventListener('resize', debounce(() => {
-        updateCanvasDimensions();
-    }, 200));
-
-    window.addEventListener('load', () => {
-        updateCanvasDimensions();
-        resetAnimations();
-    });
+    window.addEventListener('resize', debounce(() => { updateCanvasDimensions(); }, 200));
+    window.addEventListener('load', () => { updateCanvasDimensions(); resetAnimations(); });
 
     document.getElementById('regenBtn').addEventListener('click', () => {
         regenerateScene();
